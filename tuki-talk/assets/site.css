@@ -1,0 +1,26 @@
+@font-face { font-family: 'Secular One'; src: url(secular-one-hebrew-400-normal.woff2); unicode-range: U+0590-05FF, U+FB1D-FB4F; font-display: swap; }
+@font-face { font-family: 'Secular One'; src: url(secular-one-latin-400-normal.woff2); unicode-range: U+0000-00FF, U+2010-2027, U+2212; font-display: swap; }
+:root { --ink: #17211F; --soft: #4A5A50; --paper: #FFF9EC; --red: #C22E1D; --leaf: #11604B; --sand: #FFD15C; }
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); background: var(--sand) url(grain.png); font: 18px/1.6 'Segoe UI', system-ui, Arial, sans-serif; }
+h1, h2, .name, nav { font-family: 'Secular One', 'Segoe UI', Arial, sans-serif; font-weight: 400; line-height: 1.2; }
+a { color: var(--leaf); text-underline-offset: 3px; }
+a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+header { background: var(--leaf); color: var(--paper); }
+header > div, main, footer { max-width: 900px; margin: 0 auto; padding: 0 24px; }
+header > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 24px; padding-block: 14px; }
+header a { color: inherit; }
+.name { display: flex; align-items: center; gap: 12px; margin-inline-end: auto; font-size: 24px; text-decoration: none; }
+.name img { height: 44px; }
+nav { display: flex; gap: 20px; }
+h1 { margin: 0 0 12px; font-size: clamp(34px, 6vw, 52px); }
+h2 { margin: 36px 0 8px; font-size: 26px; }
+p, ul { margin: 0 0 14px; max-width: 65ch; }
+ul { padding-inline-start: 24px; }
+li { margin-bottom: 8px; }
+.shot { display: block; width: 100%; height: auto; margin: 28px 0; border: 8px solid var(--paper); box-shadow: 0 4px 10px rgb(4 36 31 / .3); }
+main { padding-block: 44px 24px; }
+.policy { margin-block: 32px; padding: 36px clamp(20px, 5vw, 52px); background: var(--paper); }
+[lang=he] { direction: rtl; }
+.he { margin-top: 52px; padding-top: 40px; border-top: 3px solid var(--leaf); }
+footer { padding-block: 20px 40px; font-size: 16px; color: var(--ink); }
