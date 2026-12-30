@@ -1,0 +1,627 @@
+/* Paper jungle: every surface is a sheet of cut paper with a slightly uneven edge and a soft shadow. */
+@font-face { font-family: 'Secular One'; src: url(fonts/secular-one-hebrew-400-normal.woff2); unicode-range: U+0590-05FF, U+FB1D-FB4F; }
+@font-face { font-family: 'Secular One'; src: url(fonts/secular-one-latin-400-normal.woff2); unicode-range: U+0000-00FF, U+2010-2027, U+2212; }
+@font-face { font-family: 'Noto Sans Hebrew'; src: url(fonts/noto-sans-hebrew-hebrew-600-normal.woff2); font-weight: 600; }
+@font-face { font-family: Andika; src: url(fonts/andika-latin-700-normal.woff2); font-weight: 700; }
+:root {
+  --ink: #17211F; --soft: #4A5A50; --paper: #FFF9EC; --red: #D93725; --blue: #1C3F94; --leaf: #17735A; --leaf-l: #C5E8A0; --sun: #FFC83A; --rose: #FFC9BC;
+  --cut: polygon(0 5px, 34% 2px, 100% 0, calc(100% - 4px) calc(100% - 5px), 58% calc(100% - 1px), 5px 100%);
+  --cut2: polygon(4px 0, 62% 4px, calc(100% - 3px) 1px, 100% calc(100% - 2px), 40% calc(100% - 5px), 0 calc(100% - 1px));
+  --shadow: drop-shadow(0 4px 3px rgb(4 36 31 / .38));
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; } html { overflow-x: clip; } body { overflow-x: clip; }
+body { font-family: 'Secular One', 'Segoe UI', Arial, sans-serif; font-synthesis: none; color: var(--ink); font-size: 24px; line-height: 1.35; background: #FFD15C; user-select: none; }
+#scene, #scene::before, #scene::after { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+#scene { background: url(img/grain.png), url(img/scene.svg) center / 100% 100% no-repeat; }
+#scene::before, #scene::after { content: ''; width: 190px; background: url(img/corner-high.svg) left top / 134px no-repeat, url(img/corner-low.svg) left bottom / 184px no-repeat; }
+#scene::before { right: auto; } #scene::after { left: auto; transform: scaleX(-1); }
+#app { min-height: 100%; display: flex; flex-direction: column; max-width: 1240px; margin: 0 auto; padding: 16px 60px 22px; }
+main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: min(20px, 2.2vh); }
+main.top { justify-content: flex-start; gap: 24px; }
+main.high { justify-content: flex-start; gap: 0; }
+h1 { font-size: clamp(28px, 5vh, 54px); font-weight: 400; margin: 0; line-height: 1.15; text-align: center; text-wrap: balance; }
+h2 { font-size: 34px; font-weight: 400; margin: 0; }
+b, th { font-weight: 400; } p { margin: 0; }
+.en { font-family: Andika, sans-serif; font-weight: 700; direction: ltr; unicode-bidi: isolate; }
+.num { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; }
+button:focus-visible, input:focus-visible { outline: 4px solid var(--ink); outline-offset: 4px; border-radius: 6px; }
+button:disabled { cursor: default; }
+
+/* a sheet of paper behind the content */
+.btn, .me, .stars, .bubble, .user, .section, .tile, .pick, .q, .opt, .why, .panel { position: relative; isolation: isolate; filter: var(--shadow); --sheet: var(--paper); }
+:is(.btn, .me, .stars, .bubble, .user, .section, .tile, .pick, .q, .opt, .why, .panel)::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url(img/grain.png), var(--sheet); clip-path: var(--cut); }
+:is(.btn, .user, .section, .tile, .pick, .opt):nth-child(even)::before { clip-path: var(--cut2); }
+:is(.btn, .user, .section, .tile, .pick, .opt) { transition: transform .12s; }
+:is(.btn, .user, .tile, .pick, .opt):hover:not(:disabled) { transform: translateY(-3px) rotate(-.6deg); }
+:is(.btn, .user, .tile, .pick, .opt, .section):active:not(:disabled) { transform: translateY(2px); filter: drop-shadow(0 1px 1px rgb(4 36 31 / .5)); }
+
+.btn { padding: 12px 30px; font-size: 30px; min-height: 68px; }
+.btn.go { --sheet: var(--leaf); color: #fff; }
+.btn.go:disabled { opacity: .5; }
+.btn.small { font-size: 22px; min-height: 54px; padding: 6px 22px; }
+.btn.danger { --sheet: var(--red); color: #fff; }
+.hear { display: flex; align-items: center; gap: 12px; } .hear svg { width: 36px; display: block; }
+.link { text-decoration: underline; text-underline-offset: 5px; font-size: 22px; padding: 12px; }
+.bar { display: flex; align-items: center; gap: 16px; min-height: 60px; position: relative; z-index: 2; }
+.bar .grow { flex: 1; }
+.me, .stars { display: flex; align-items: center; gap: 10px; font-size: 26px; padding: 5px 18px; min-height: 54px; }
+.me img { width: 42px; height: 42px; } .stars img { width: 34px; }
+.ask { display: flex; align-items: center; gap: 16px; justify-content: center; }
+.round { width: 60px; height: 60px; border-radius: 50%; background: var(--paper); display: grid; place-items: center; flex: none; filter: var(--shadow); }
+.round svg { width: 32px; height: 32px; }
+.progress { flex: 1; height: 22px; border-radius: 11px; background: var(--paper); overflow: hidden; border: 4px solid var(--paper); filter: var(--shadow); }
+.progress i { display: block; height: 100%; border-radius: 8px; background: var(--red); transition: width .35s; }
+
+/* Tuki on the long branch */
+.branch { position: relative; height: clamp(170px, 31vh, 260px); width: 100%; margin-top: -40px; flex: none; }
+.branch::before { content: ''; position: absolute; left: 50%; bottom: 0; width: 100vw; height: 66px; transform: translateX(-50%); background: url(img/branch.svg) center / 100% 100% no-repeat; }
+.branch .tuki { position: absolute; left: calc(50% - 20px); bottom: -34px; height: calc(100% + 22px); } .branch .tuki img { height: 100%; }
+.branch .bubble { position: absolute; right: calc(50% + 40px); bottom: 80px; display: flex; align-items: center; gap: 14px; max-width: 46%; }
+.bubble { padding: 12px 22px; font-size: clamp(24px, 3.3vh, 34px); line-height: 1.25; text-align: center; }
+.bubble::after { content: ''; position: absolute; z-index: -1; width: 34px; height: 30px; background: var(--sheet); clip-path: polygon(0 0, 100% 0, 78% 100%); }
+.branch .bubble::after { right: -22px; bottom: 26px; clip-path: polygon(0 0, 100% 60%, 0 100%); }
+.bubble.good { --sheet: var(--leaf-l); }
+
+.users { display: flex; flex-wrap: wrap; gap: 26px; justify-content: center; padding-top: 44px; }
+.user { width: 200px; padding: 20px 14px 14px; font-size: 32px; display: grid; justify-items: center; gap: 8px; overflow-wrap: anywhere; }
+.user img { width: 116px; height: 116px; }
+
+.sections { display: grid; grid-template-columns: repeat(3, 1fr); gap: 34px; width: 100%; max-width: 1180px; padding-top: 34px; flex: 1; max-height: 440px; }
+.section { padding: 14px 26px 20px; color: #fff; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; align-items: center; min-height: 270px; transform-origin: 50% -40px; }
+.section b { font-size: clamp(56px, 6.4vw, 88px); line-height: 1.1; }
+.section span { font-size: 28px; }
+.section img { height: min(20vh, 170px); }
+.section::after { content: ''; position: absolute; z-index: -2; top: -58px; height: 68px; left: 18%; right: 18%; border: solid #5C2F14; border-width: 0 7px; }
+.section:hover { transform: rotate(-1deg); }
+.section.english { --sheet: var(--red); } .section.gifted { --sheet: var(--blue); } .section.hebrew { --sheet: var(--leaf); }
+.hi { color: var(--ink); font-size: min(8.4vh, 66px); line-height: 1.2; padding: 4px 36px 10px; background: var(--paper); border-radius: 50%; position: relative; filter: var(--shadow); }
+.hi::after { content: ''; position: absolute; left: 24%; bottom: -16px; width: 34px; height: 30px; background: var(--paper); clip-path: polygon(0 0, 100% 20%, 10% 100%); }
+
+.tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; width: 100%; }
+.tile { width: 238px; padding: 18px 18px 14px; display: grid; justify-items: center; gap: 8px; font-size: 32px; line-height: 1.15; align-content: center; }
+.tile .pic { width: min(116px, 14vh); height: min(116px, 14vh); }
+.tiles.wide .tile { width: 310px; font-size: 34px; }
+.tile small { font-size: 23px; color: var(--soft); }
+.meter { width: 100%; height: 14px; border-radius: 7px; background: #E4DCC6; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--leaf); }
+
+.pic { display: grid; place-items: center; }
+.pic img, .pic svg { width: 100%; height: 100%; }
+.pic img, .pic svg, .user img, .avatars img { filter: url(#cut); }
+
+/* an English activity: the task in the middle, Tuki beside it */
+.stage { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 26px; margin-left: -30px; }
+.perch { align-self: end; display: grid; justify-items: center; margin-bottom: 13vh; position: relative; }
+.perch .bubble { min-width: 236px; margin-bottom: 22px; }
+.perch .bubble:not(:has(.line:not(:empty), .tip:not(:empty))) { visibility: hidden; }
+.perch .bubble::after { left: 50%; bottom: -24px; }
+.perch .line { font-size: 32px; } .perch .line:not(:empty) + .tip:not(:empty) { margin-top: 8px; font-size: 24px; color: var(--soft); }
+.tuki img { display: block; } .perch .tuki { transform: scaleX(-1); z-index: 1; } .perch .tuki img { height: min(37vh, 320px); }
+.tuki img + img { display: none; } .tuki.talk img { display: none; } .tuki.talk img + img { display: block; animation: beak .32s steps(1) infinite; }
+@keyframes beak { 50% { content: url(img/tuki.svg); } }
+.twig { position: absolute; bottom: calc(min(37vh, 320px) * .213 - 50px); left: 0; width: 100%; height: 66px; }
+.twig::before { content: ''; position: absolute; inset: 0 0 0 calc((1240px - max(1240px, 100vw)) / 2 - 60px); background: url(img/twig.svg) right / 100% 100% no-repeat; }
+.big .pic { width: min(29vh, 340px); height: min(29vh, 340px); }
+.board { display: grid; justify-items: center; }
+.board .word { font-size: min(17.5vh, calc(100vw / var(--n)), 220px); line-height: 1.24; }
+
+.board .he { font-size: clamp(26px, 3.6vh, 38px); color: var(--soft); line-height: 1.05; }
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; width: 100%; }
+.cards.three { grid-template-columns: repeat(3, 1fr); max-width: 660px; }
+.pick { padding: 18px; display: grid; place-items: center; }
+.pick .pic { width: min(180px, 24vh, 100%); aspect-ratio: 1; } .three .pick .pic { width: min(130px, 16vh, 100%); }
+.pick.right { --sheet: var(--leaf-l); } .pick.no { opacity: .35; } .pick.sel { --sheet: var(--sun); }
+.say { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 30px; }
+.say .btn { justify-self: end; }
+.mic { width: min(17vh, 190px); height: min(17vh, 190px); display: grid; place-items: center; position: relative; isolation: isolate; grid-column: 2; }
+.mic::before { content: ''; position: absolute; inset: -9%; z-index: -2; background: url(img/petals.svg) center / contain no-repeat; transform: scale(calc(1 + var(--level, 0) * .45)) rotate(calc(var(--level, 0) * 26deg)); transition: transform .08s; }
+.mic::after { content: ''; position: absolute; inset: 21%; z-index: -1; border-radius: 50%; background: var(--red); filter: var(--shadow); }
+.mic svg { width: 34%; fill: #fff; }
+.mic.on::after { background: var(--paper); } .mic.on svg { fill: var(--red); }
+.mic:disabled { opacity: .5; }
+
+.mic:not(:disabled):not(.on)::before { animation: sway 2.4s ease-in-out infinite; }
+@keyframes sway { 50% { rotate: 8deg; } }
+
+.hop { animation: hop .5s ease-in-out infinite; } .sway { animation: swing .6s ease-in-out infinite alternate; } .grow { animation: grow .5s ease-in-out infinite alternate; }
+@keyframes hop { 50% { transform: translateY(-34px); } } @keyframes swing { from { transform: rotate(-12deg); } to { transform: rotate(12deg); } } @keyframes grow { to { transform: scale(1.16); } }
+
+/* stories */
+.scene { position: relative; width: min(100%, 84vh); aspect-ratio: 16 / 9; filter: var(--shadow); container-type: size; }
+.stage .scene { width: min(100%, 76vh); }
+.scene > svg { width: 100%; height: 100%; display: block; clip-path: var(--cut); }
+.item { position: absolute; transform: translate(-50%, -50%); }
+.item img, .item svg { display: block; } .item.flip { transform: translate(-50%, -50%) scaleX(-1); } .item.zzz { transform: translate(-50%, -50%) rotate(-78deg); }
+.item.tip { transform: translate(-50%, -50%) rotate(38deg); }
+.item.dark img { filter: brightness(0) opacity(.75); }
+.tale { font-size: clamp(28px, 5.4vh, 46px); line-height: 1.2; text-align: center; text-wrap: balance; } .tale.now { color: var(--red); }
+.tale-he { font-size: 26px; color: var(--soft); }
+.tile.story { width: 268px; --sheet: #fff; font-size: 25px; } .tile .scene { width: 100%; } .tile.story .item { --thin: 1; }
+.stars-line { display: flex; gap: 6px; align-items: center; } .stars-line img { width: 24px; }
+.review { position: absolute; left: calc(50% + 190px); bottom: 52px; display: grid; padding: 12px 30px; line-height: 1.1; font-size: 34px; white-space: nowrap; } .review span { font-size: 22px; }
+.why.reasons { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .reasons > b { grid-column: 1 / -1; } .reasons .opt { font-size: 26px; min-height: 80px; } .hint { --sheet: #FFE3A0; }
+
+/* מחוננים */
+.quiz .q { max-width: 960px; width: 100%; padding: 24px 34px; display: grid; justify-items: center; }
+.q .text { font-size: clamp(30px, 5vh, 40px); text-align: center; text-wrap: balance; line-height: 1.4; }
+.pairs { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px 24px; font-size: clamp(38px, 7vh, 60px); line-height: 1.2; align-items: center; justify-items: center; width: 100%; }
+.pairs span { min-width: 220px; padding: 2px 22px; text-align: center; }
+.pairs i { font-style: normal; color: var(--leaf); font-size: 32px; }
+.gap { border: 5px dashed var(--red); border-radius: 14px; }
+.seq { display: flex; gap: 14px; direction: ltr; flex-wrap: wrap; justify-content: center; }
+.seq > * { width: 108px; height: 108px; border-radius: 12px; background: #F3E7C9; display: grid; place-items: center; font-size: 50px; }
+.tile .seq > * { background: none; }
+.seq .gap { background: none; } .seq svg { width: 84%; height: 84%; }
+.opts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; width: 100%; max-width: 960px; }
+.opts.four { grid-template-columns: repeat(4, 1fr); }
+.opt { --sheet: #fff; min-height: min(13vh, 104px); padding: 10px 20px; font-size: clamp(30px, 5.4vh, 46px); line-height: 1.2; display: grid; place-items: center; }
+.opt svg { width: 108px; height: 108px; display: block; }
+.opt.right { --sheet: var(--leaf-l); } .opt.wrong { --sheet: var(--rose); }
+.why { --sheet: var(--sun); padding: 16px 28px; display: flex; gap: 22px; align-items: center; width: 100%; max-width: 960px; font-size: 26px; }
+.why div { flex: 1; } .why b { font-size: 32px; }
+
+.big-stars { display: flex; gap: 18px; } .big-stars img { width: min(22vh, 170px); } .big-stars img:nth-child(2) { translate: 0 -18px; } .big-stars img.off { filter: grayscale(1); opacity: .3; }
+.parents { font-family: 'Segoe UI', Arial, sans-serif; font-size: 20px; }
+.panel { padding: 24px 30px; width: 100%; display: grid; gap: 14px; }
+.row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; justify-content: center; } .panel .row { justify-content: flex-start; }
+.panel table { border-collapse: collapse; width: 100%; } .panel td, .panel th { text-align: start; padding: 7px 10px; border-bottom: 2px solid #E9DFC6; } .panel th { color: var(--soft); }
+.panel .btn { --sheet: #EBDDB8; font-family: 'Secular One', sans-serif; } .panel .btn.danger { --sheet: var(--red); }
+input[type=text] { font: inherit; font-size: 30px; padding: 10px 18px; border: 4px solid var(--leaf); border-radius: 8px; background: #fff; width: 280px; user-select: text; }
+.avatars { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; max-width: 720px; }
+.avatars button { width: 104px; height: 104px; border-radius: 50%; padding: 14px; }
+.avatars button[aria-pressed=true] { background: var(--red); } .avatars img { width: 100%; }
+.check { display: flex; gap: 14px; align-items: center; } .check input { width: 30px; height: 30px; accent-color: var(--leaf); flex: none; }
+.engines { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; } .engines legend { padding: 0 0 6px; color: var(--soft); } .engines:disabled { opacity: .5; }
+@media (max-width: 760px), (max-height: 480px) and (orientation: landscape) {
+  body { font-size: 20px; } #app { padding: 12px 16px 18px; } #scene::before, #scene::after { width: 90px; background-size: 66px, 90px; } h1 { font-size: 26px; }
+  .branch { height: 150px; margin-top: 0; } .branch .bubble { right: 0; max-width: 56%; padding: 8px 12px; bottom: 66px; } .branch .tuki { left: 6%; } .bubble { font-size: 20px; }
+  .sections { gap: 10px; } .section { padding: 10px 4px 16px; min-height: 220px; } .section b { font-size: 7.6vw; } .section span { font-size: 15px; } .section img { width: 80%; height: auto; } .hi { font-size: 26px; padding: 4px 12px 8px; } .tile { width: calc(50% - 11px); font-size: 24px; }
+  .stage { grid-template-columns: 1fr; margin: 0; gap: 8px; } .perch { grid-template-columns: auto 1fr; margin: 0; align-items: center; order: -1; align-self: start; } .perch .tuki { order: -1; } .perch .tuki img { height: 110px; } .twig, .perch .bubble::after { display: none; } .perch .bubble { margin: 0; }
+  .review { left: auto; right: 0; bottom: 8px; padding: 6px 16px; } .why.reasons { grid-template-columns: 1fr; }
+  .board .word { font-size: min(18vh, calc(130vw / var(--n))); } .cards, .opts.four { grid-template-columns: 1fr 1fr; } .seq > * { width: 66px; height: 66px; font-size: 32px; } .pairs { gap: 10px; font-size: 26px; } .pairs span { min-width: 0; padding: 2px 8px; } .pairs i { font-size: 20px; } .quiz .q { padding: 16px; } .opt { font-size: 26px; } .why { flex-direction: column; align-items: stretch; font-size: 21px; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+/* the practice test */
+.test-info { max-width: 900px; text-align: center; font-size: 30px; } .test-info p + p { margin-top: 10px; }
+.clock { font-size: 32px; min-width: 128px; justify-content: center; } .clock.late { --sheet: var(--sun); }
+.strip { flex: 1; display: flex; justify-content: center; gap: 8px; }
+.strip button { width: 48px; height: 48px; border-radius: 50%; background: var(--paper); font-size: 24px; } .strip .done { background: var(--leaf-l); } .strip [aria-current] { outline: 4px solid var(--red); }
+.opt[aria-pressed=true] { --sheet: var(--sun); }
+.week { display: grid; gap: 10px; padding: 14px 18px; border-radius: 10px; background: #F4ECD6; } .week .link { font-size: 18px; }
+.days { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 72px)); gap: 8px; }
+.days li { display: grid; justify-items: center; align-content: start; min-height: 84px; padding: 6px 2px; border-radius: 10px; border: 2px dashed #CDBF97; line-height: 1.15; } .days span, .days small { color: var(--soft); font-size: 17px; } .days b { font-size: 25px; }
+.days .on { border: 2px solid var(--leaf); background: #D6EBC4; } .days .on span, .days .on small { color: inherit; }
+.panel summary { cursor: pointer; } .panel select { font: inherit; padding: 6px 12px; border: 3px solid var(--leaf); border-radius: 8px; background: #fff; }
+@media (max-width: 760px), (max-height: 480px) and (orientation: landscape) { .strip { gap: 3px; flex-wrap: wrap; } .strip button { width: 30px; height: 34px; font-size: 18px; border-radius: 8px; } .clock { min-width: 90px; font-size: 24px; } }
+/* letters */
+.abc { font-size: 44px; line-height: 64px; direction: ltr; white-space: nowrap; }
+.letter-card { display: flex; gap: 60px; align-items: center; justify-content: center; direction: ltr; } .letter-card .board .pic, .mid .pic { width: min(20vh, 190px); height: min(20vh, 190px); }
+.big-letter { font-size: min(30vh, 260px); line-height: 1.1; color: var(--blue); white-space: nowrap; }
+.letter-name { text-align: center; font-size: min(6vh, 44px); line-height: 1.2; white-space: nowrap; }
+.letter { font-size: min(13vh, 104px); line-height: 1.15; padding: 6px 18px; } .tile-letter { min-width: min(13vh, 110px); }
+.slots { gap: 12px; } .slot { width: min(13vh, 100px); height: min(14vh, 110px); font-size: min(11vh, 90px); line-height: min(14vh, 110px); text-align: center; border-bottom: 6px solid var(--ink); } .slot.full { color: var(--leaf); }
+@media (max-width: 760px), (max-height: 480px) and (orientation: landscape) { .big-letter { font-size: 110px; } .letter-card { gap: 24px; } .abc { font-size: 32px; } }
+/* level 3: reading */
+.print { font-size: min(18vh, 170px); line-height: 1.15; text-align: center; }
+.word-tile { font-size: min(7vh, 46px); --sheet: #fff; } .word-tile:disabled { opacity: .25; } .word-tile.sel { --sheet: var(--sun); }
+.sentence { gap: 14px; } .word-slot { min-width: 84px; min-height: 60px; font-size: min(7vh, 46px); line-height: 60px; text-align: center; border-bottom: 5px solid var(--ink); } .word-slot.full { color: var(--leaf); }
+.stage .reading > .scene { width: min(100%, 60vh); }
+.scenes .pick { padding: 12px; } .cards.three.scenes { max-width: 900px; } .scenes .scene { width: 100%; }
+.hints .pic { width: min(12vh, 90px); height: min(12vh, 90px); }
+@media (max-width: 760px), (max-height: 480px) and (orientation: landscape) { .cards.three.scenes { grid-template-columns: 1fr; max-width: 240px; } }
+.cloud:empty { display: none; }
+/* Hebrew reading: a plain typeface that places the ניקוד clearly */
+.nikud { font-family: 'Noto Sans Hebrew', 'Segoe UI', Arial, sans-serif; font-weight: 600; line-height: 1.5; }
+.print.nikud { font-size: min(17vh, 150px); line-height: 1.45; } .abc.nikud { direction: rtl; } .nikud-name { font-family: 'Noto Sans Hebrew', Arial, sans-serif; font-weight: 600; font-size: 25px; }
+.big-letter.nikud { font-size: min(26vh, 220px); } .letter .nikud, .letter.nikud { font-size: min(10vh, 84px); } .he-word { font-size: min(7vh, 52px); min-height: 100px; } .he-page { font-size: min(8vh, 60px); } .slot.nikud { font-size: min(8vh, 66px); width: auto; min-width: min(13vh, 100px); }
+/* phones held upright: the top bar fits, and the task, its instruction and the microphone share one screen */
+@media (max-width: 760px), (max-height: 480px) and (orientation: landscape) {
+  .bar { gap: 8px; min-height: 48px; } .bar .btn { flex: none; font-size: 16px; min-height: 46px; padding: 4px 10px; }
+  .me, .stars { font-size: 18px; min-height: 46px; padding: 4px 10px; gap: 6px; } .me { min-width: 0; line-height: 1.1; overflow-wrap: break-word; } .me img { width: 32px; height: 32px; } .stars img { width: 26px; }
+  .round { width: 48px; height: 48px; } .round svg { width: 26px; height: 26px; } .progress { height: 18px; }
+  .ask { gap: 10px; } .ask .btn.small { flex: none; font-size: 18px; min-height: 44px; padding: 4px 12px; } .stage h1, .quiz h1, .bubble h1 { font-size: 22px; } .hear { min-height: 54px; font-size: 24px; }
+  .branch { height: 170px; } .branch .bubble { max-width: 60%; gap: 6px; } .branch .bubble::after { right: auto; left: -20px; transform: scaleX(-1); } .branch:has(.review) .bubble h1 { font-size: 19px; } .review { min-height: 58px; font-size: 24px; } .review span { font-size: 18px; }
+  .week { padding: 10px; } .days { gap: 4px; } .days li { padding: 6px 0; min-height: 70px; } .days span, .days small { font-size: 14px; } .days b { font-size: 19px; } .he-word { font-size: min(7vh, 8.4vw); padding: 6px; }
+  .big-stars { gap: 8px; } .big-stars img { width: min(22vh, 27vw); }
+  .perch .tuki img { height: 84px; } .perch .bubble { min-width: 0; padding: 8px 14px; } .perch .line { font-size: 26px; } .perch .line:not(:empty) + .tip:not(:empty) { font-size: 20px; margin-top: 2px; }
+  .stage main { gap: 12px; } .big .pic { width: min(24vh, 340px); height: min(24vh, 340px); } .board .word { font-size: min(13vh, calc(130vw / var(--n))); }
+  .letter-card { gap: 14px; } .big-letter { font-size: min(110px, 25vw); } .letter-card .board .pic { width: min(18vh, 30vw); height: min(18vh, 30vw); }
+  .print { font-size: min(13vh, 100px); } .print.nikud { font-size: min(13vh, 90px); } .slot { width: min(13vh, 17vw); } .pick { padding: 12px; } .cards { gap: 14px; }
+  .mic { width: min(17vh, 120px); height: min(17vh, 120px); }
+  .stage main:has(.say) :is(.pick.no, .hear) { display: none; } .stage main:has(.say) .cards:has(.no) { grid-template-columns: minmax(0, 190px); justify-content: center; }
+}
+@media (max-width: 760px) and (max-height: 640px) {
+  .perch .tuki img { height: 66px; } .perch .bubble { padding: 6px 12px; } .stage { gap: 4px; } .stage main { gap: 8px; } .stage h1 { font-size: 20px; } .big .pic { width: 21vh; height: 21vh; } .mid .pic { width: 16vh; height: 16vh; } .mic { width: 88px; height: 88px; } .he-page { font-size: 38px; }
+}
+/* phones held sideways: everything a little lower, Tuki stays beside the task */
+@media (max-height: 480px) and (orientation: landscape) {
+  #app { padding: 6px 16px 8px; } .bar { min-height: 46px; } .bar .btn { min-height: 42px; }
+  .branch { height: 116px; margin-top: -46px; } .branch::before { height: 40px; } .branch .bubble { max-width: 34%; right: 126px; bottom: 34px; padding: 6px 12px; } .branch .tuki { left: 32%; bottom: -18px; }
+  .sections { padding-top: 18px; gap: 14px; } .section { min-height: 118px; padding: 6px 14px 10px; } .section b { font-size: 30px; } .section span { font-size: 17px; } .section img { width: auto; height: 46px; } .hi { font-size: 26px; padding: 2px 16px 6px; }
+  .stage { grid-template-columns: minmax(0, 1fr) 176px; gap: 12px; margin: 0; } .perch { grid-template-columns: 1fr; justify-items: center; order: 0; align-self: end; margin: 0; } .perch .tuki { order: 0; } .perch .tuki img { height: min(96px, 28vh); } .perch .bubble { margin-bottom: 8px; padding: 6px 12px; } .perch .line { font-size: 21px; } .perch .line:not(:empty) + .tip:not(:empty) { font-size: 17px; }
+  .branch h1 { font-size: 19px; } .branch .round { width: 40px; height: 40px; } .review { right: auto; left: 0; bottom: 2px; min-height: 46px; font-size: 20px; } .review span { font-size: 16px; }
+  .stage main { gap: 6px; position: relative; } .stage main:has(.say) { padding-inline-start: 104px; } .say { position: absolute; inset-inline-start: 0; bottom: 0; grid-template-columns: 96px; justify-items: center; gap: 6px; } .say .btn { justify-self: center; grid-row: 2; } .mic { grid-column: 1; } .stage h1, .quiz h1 { font-size: 21px; } .big .pic { width: 24vh; height: 24vh; } .board .word { font-size: min(17vh, 60px); } .mic { width: 84px; height: 84px; } .btn { min-height: 48px; padding: 6px 18px; font-size: 22px; }
+  .cards, .cards.three.scenes { grid-template-columns: repeat(4, 1fr); max-width: none; } .cards.three { grid-template-columns: repeat(3, 1fr); } .pick { padding: 8px; } .pick .pic, .three .pick .pic { width: min(22vh, 100%); }
+}
+/* the daily review stays in front of the ropes */
+.branch:has(.review) { z-index: 1; pointer-events: none; } .branch:has(.review) button { pointer-events: auto; }
+/* tablets held upright, and narrow windows */
+@media (min-width: 761px) and (max-width: 1000px) and (min-height: 481px) {
+  .branch h1, .branch .bubble { font-size: 28px; } .branch .bubble { padding: 10px 16px; } .branch { margin-top: 0; }
+  .sections { gap: 18px; } .section { padding: 14px 10px 20px; } .section b { font-size: 5.6vw; } .section span { font-size: 21px; } .hi { font-size: 44px; padding: 4px 24px 10px; }
+  .stage h1, .quiz h1 { font-size: 32px; } .strip { gap: 6px; } .strip button { width: 40px; height: 40px; font-size: 21px; }
+  .letter-card { gap: 24px; } .big-letter { font-size: min(30vh, 18vw); } .letter-card .board .pic { width: min(20vh, 150px); height: min(20vh, 150px); }
+}
+@media (min-width: 761px) and (max-width: 1100px) and (min-height: 481px) { .review { left: auto; right: 0; padding: 10px 18px; font-size: 27px; } }
+
+/* missed questions that come back */
+.again { padding: 4px 24px; border-radius: 30px; background: var(--paper); font-size: 24px; text-align: center; }
+
+/* printed test */
+.paper { display: none; }
+@page { size: A4; margin: 14mm 15mm 16mm; @bottom-center { content: counter(page); font: 11pt Arial, sans-serif; } }
+@media print {
+  html, body { height: auto; background: none; } body > :not(#app), #app > :not(.paper) { display: none !important; }
+  #app { display: block; max-width: none; padding: 0; min-height: 0; }
+  .paper { display: block; font: 600 14pt/1.45 'Noto Sans Hebrew', Arial, sans-serif; color: #000; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .paper h1 { font: 34pt 'Secular One', Arial; } .paper h2 { font: 24pt 'Secular One', Arial; } .paper h3 { font: 15pt 'Secular One', Arial; margin: 5mm 0 1mm; break-after: avoid; }
+  .paper .front { display: grid; gap: 7mm; padding-top: 25mm; font-size: 17pt; } .paper .line { display: inline-block; min-width: 70mm; border-bottom: 1.5pt solid #000; }
+  .paper .part { break-before: page; } .paper .how { margin: 1mm 0 5mm; } .paper .num { direction: ltr; unicode-bidi: isolate; }
+  .ask-paper { display: grid; grid-template-columns: 11mm 1fr; break-inside: avoid; padding: 4mm 0 6mm; border-top: 1pt solid #999; } .ask-paper .nr { font-size: 16pt; }
+  .ask-paper .q { filter: none; padding: 0; } .ask-paper .q::before { content: none; } .ask-paper .q .text { font-size: 16pt; text-align: start; }
+  .ask-paper .pairs { display: flex; flex-wrap: wrap; font-size: 17pt; gap: 1mm 4mm; } .ask-paper .pairs span { min-width: 0; padding: 0 1mm; } .ask-paper .pairs i { font-size: 12pt; color: #444; } .ask-paper .pairs span:nth-child(4) { margin-inline-start: 10mm; }
+  .ask-paper .gap { border: 1.5pt dashed #000; border-radius: 2mm; } .ask-paper .pairs .gap { padding: 0 6mm; }
+  .ask-paper .seq { gap: 3mm; justify-content: flex-start; } .ask-paper .seq > * { width: 17mm; height: 17mm; font-size: 19pt; background: none; border: 1pt solid #888; border-radius: 2mm; } .ask-paper .seq .gap { border: 1.5pt dashed #000; }
+  .marks { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5mm 8mm; margin-top: 4mm; } .marks.wide { grid-template-columns: repeat(4, 1fr); }
+  .mark { display: flex; align-items: center; gap: 3mm; font-size: 15pt; } .mark i { flex: none; width: 7.5mm; height: 7.5mm; border: 1.2pt solid #000; border-radius: 50%; display: grid; place-items: center; font: 600 10pt 'Noto Sans Hebrew', Arial; } .mark.full i { background: #333; color: #333; }
+  .mark svg { width: 16mm; height: 16mm; display: block; } .ask-paper .seq svg { width: 100%; height: 100%; } .ask-paper p + .q { margin-top: 2mm; } .sample { max-width: 90mm; }
+  /* The same colours, but with different lightness, so they can also be told apart without a colour printer. */
+  .paper [fill="#E5383B"] { fill: #D9363A; } .paper [fill="#2374D6"] { fill: #0F3A85; } .paper [fill="#2E9E4F"] { fill: #6CC47C; } .paper [fill="#FFC928"] { fill: #FFE98A; }
+  .answers { font-size: 10.5pt; } .answers table { width: 100%; border-collapse: collapse; } .answers td, .answers th { border: 1pt solid #777; padding: 1mm 2mm; text-align: center; font-weight: 600; } .answers p { break-inside: avoid; }
+}
+
+/* the jungle: the child's own picture, and the box of stickers beside it */
+.stars { cursor: pointer; } .badge { min-width: 32px; height: 32px; padding: 0 8px; border-radius: 16px; background: var(--red); color: #fff; font-size: 21px; line-height: 32px; text-align: center; }
+.sticker-btn { --sheet: var(--sun); display: flex; align-items: center; gap: 12px; } .sticker-btn img { width: 40px; }
+.jungle-page { flex-direction: row; align-items: stretch; gap: 22px; padding-top: 14px; }
+.jungle-side { flex: none; width: min(100% - 292px, (100vh - 190px) * 16 / 9); display: flex; flex-direction: column; gap: 14px; }
+.jungle { position: relative; aspect-ratio: 16 / 9; background: center / cover no-repeat; border: 8px solid var(--paper); border-radius: 6px; overflow: hidden; filter: var(--shadow); touch-action: none; }
+.sticker { position: absolute; transform: translate(-50%, -50%); aspect-ratio: 1; touch-action: none; cursor: grab; } .sticker img { width: 100%; height: 100%; display: block; filter: url(#cut); pointer-events: none; }
+.sticker.flip img { transform: scaleX(-1); } .sticker.chosen { outline: 4px dashed var(--red); outline-offset: 4px; border-radius: 8px; } .sticker.held { cursor: grabbing; z-index: 1; scale: 1.08; }
+.sticker.new { animation: stick .45s cubic-bezier(.3, 1.6, .5, 1); } @keyframes stick { from { scale: 1.9; opacity: 0; } }
+.jungle-tools { display: flex; gap: 14px; justify-content: center; align-items: center; min-height: 64px; }
+.place { width: 104px; height: 62px; border: 5px solid var(--paper); border-radius: 6px; background: center / cover; filter: var(--shadow); } .place[aria-pressed=true] { border-color: var(--red); }
+.round:disabled { opacity: .45; }
+.tray { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; align-items: center; text-align: center; max-height: calc(100vh - 112px); position: relative; isolation: isolate; padding: 16px 14px; filter: var(--shadow); }
+.tray::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url(img/grain.png), var(--paper); clip-path: var(--cut); } .tray h1 { font-size: 28px; }
+.sets { display: flex; justify-content: center; gap: 4px; } .sets button { width: 48px; height: 48px; padding: 7px; border-radius: 50%; } .sets button[aria-pressed=true] { background: var(--sun); } .sets img, .box img { width: 100%; height: 100%; display: block; }
+.box { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; overflow-y: auto; width: 100%; min-height: 0; align-content: start; } .box button { aspect-ratio: 1; padding: 8px; border-radius: 10px; } .box button:hover { background: #F3E7C9; }
+.towards { display: flex; gap: 4px; } .towards img { width: 40px; } .towards .off { filter: grayscale(1); opacity: .3; }
+@media (max-aspect-ratio: 1/1) {
+  .jungle-page { flex-direction: column; gap: 14px; } .jungle-side { width: 100%; }
+  .tray { width: 100%; flex: 1 1 0; min-height: 0; max-height: none; height: 0; } .sets { gap: 12px; } .box { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+  #app:has(.jungle-page) { height: 100%; }
+}
+@media (max-width: 760px), (max-height: 480px) and (orientation: landscape) {
+  .stars { position: relative; } .badge { position: absolute; top: -7px; left: -7px; min-width: 24px; height: 24px; padding: 0 5px; font-size: 16px; line-height: 24px; }
+  .jungle { border-width: 5px; } .jungle-page { padding-top: 10px; } .jungle-tools { min-height: 50px; gap: 10px; } .place { width: 78px; height: 46px; border-width: 4px; } .tray { padding: 10px 12px; gap: 6px; font-size: 18px; } .tray h1 { font-size: 21px; } .sets button { width: 42px; height: 42px; padding: 6px; }
+}
+@media (max-width: 480px) { .bar .stars img + span + img { display: none; } }
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) { .jungle-side { width: min(100% - 236px, (100vh - 160px) * 16 / 9); } .jungle-page { gap: 14px; } .tray { max-height: calc(100vh - 88px); } .sets { gap: 0; } .sets button { width: 38px; height: 38px; padding: 5px; } }
+/* the opening and the closing letter of a Hebrew word */
+.edges mark { background: none; color: var(--red); } .fill .edges { font-size: min(11vh, 84px); } .gap-letter { display: inline-block; min-width: .9em; margin: 0 .08em; border-bottom: 5px dashed var(--red); color: var(--red); text-align: center; line-height: 1.1; }
+// The screens of the Hebrew reading section. ui holds the shared pieces of app.js.
+// Nothing here checks the child's voice: the child reads aloud, hears the recording, and then hears Tuki read the same thing.
+import * as L from './learn.js';
+import * as S from './speech.js';
+import { sayHe, silence, CUT } from './sound.js';
+import { HE } from '../data/he.js';
+import { HE_GROUPS, HE_LETTERS, HE_WORD, HE_WORD_SETS, HE_VOWELS, HE_SOUNDS, HE_STORIES, edge, sylKey } from '../data/hebrew.js';
+
+export function hebrewSection(ui) {
+  const { h, show, bar, userBar, picture, scene, roundBtn, makePerch, micButton, still, sleep, run, finish, save, home, heading, choice, shake, img } = ui;
+  const user = () => ui.user(), store = () => user().he;
+  let part = 'letters';
+
+  // ---- the menu ----
+  const PARTS = [['letters', 'אותיות'], ['sounds', 'צלילים'], ['syllables', 'צירופים'], ['words', 'מילים'], ['stories', 'סיפורים']];
+  function menu() {
+    const known = ids => ids.filter(id => store()[id]).length, due = ids => ids.some(id => store()[id] && L.isDue(store()[id]));
+    const tile = (what, face, name, ids, noun) => h('button.tile', { 'data-he': Object.values(what)[0], onclick: () => run(() => round(what)) }, face, name,
+      h('div.meter', {}, h('i', { style: `width:${100 * known(ids) / ids.length}%` })), h('small', {}, due(ids) ? 'הגיע הזמן לחזור' : `${known(ids)} מתוך ${ids.length} ${noun}`));
+    const face = text => h('div.abc.nikud', {}, text);
+    const tiles = {
+      letters: () => HE_GROUPS.map(g => tile({ letters: g.id }, face(g.letters.join(' ')), null, g.letters.map(l => `l:${l}`), 'אותיות')),
+      sounds: () => HE_SOUNDS.map(s => tile({ sounds: s.id }, h('div.abc', {}, marked(s.example, s.last)), h('span.nikud-name', {}, s.he), s.words.map(w => `${s.key}:${w}`), 'מילים')),
+      syllables: () => HE_VOWELS.map(v => tile({ vowel: v.id }, face(v.examples.join(' ')), h('span.nikud-name', {}, v.name), L.syllableIds(v.id), 'צירופים')),
+      words: () => HE_WORD_SETS.map(s => tile({ words: s.id }, face(HE_WORD[s.words[0]].text), h('span.nikud-name', {}, s.he), s.words.map(w => `w:${w}`), 'מילים')),
+      stories: () => Object.entries(HE_STORIES).map(([id, s]) => h('button.tile.story', { 'data-he': id, onclick: () => run(() => story(id)) }, scene({ bg: s.pages[0][1], items: s.pages[0][2] }), h('span.nikud', {}, s.title),
+        h('small', {}, store()[`r:${id}`] ? h('span.stars-line', {}, img('star'), 'קראתם כבר') : 'סיפור חדש'))),
+    }[part]();
+    show(userBar(['חזרה', home]), h('main.top', {}, heading('hb_menu'), choice('מה קוראים', PARTS, part, p => { part = p; }, menu), h('div.tiles' + (part === 'stories' ? '' : '.wide'), {}, tiles)));
+  }
+
+  // ---- shared parts ----
+  const ask = (key, again, say = () => sayHe(key)) => h('div.ask', {}, h('h1', {}, HE[key]), roundBtn('speaker', 'השמעת ההוראה', say), again && h('button.btn.small', { onclick: again }, 'לשמוע שוב'));
+  let within = null;   // while this is a part of "today with Tuki": { before, all, leave }
+  const frame = (i, n) => {
+    const body = h('main'), perch = makePerch(), t = show(bar(h('div.progress', {}, h('i', { style: `width:${within ? 100 * (within.before + i) / within.all : 100 * i / n}%` })), roundBtn('close', 'יציאה', within?.leave ?? menu)), h('div.stage', {}, body, perch.el));
+    return { t, body, perch };
+  };
+  const remember = (id, found) => { L.remember(store(), id, found); L.log(user(), { he: 1 }); save(); };
+  const tip = (env, text, good) => { env.perch.tip.textContent = text; env.perch.bubble.classList.toggle('good', !!good); };
+
+  // The child reads aloud and hears it back, and then Tuki reads the same thing. Resolves whether the child read it:
+  // a skip, or silence, is not a success and is not remembered as one.
+  async function aloud(env, key) {
+    const { t, perch } = env, model = async () => { perch.tuki.classList.add('talk'); await sayHe(key); perch.tuki.classList.remove('talk'); still(t); };
+    let did = true;
+    if (env.mic) {
+      const listen = micButton({ ...env, body: env.body }); let rec = null;
+      if (!ui.state().settings.auto) tip(env, HE.tap_mic);
+      for (let quiet = 0; !rec && quiet < 3; quiet++) { rec = await listen(); still(t); if (!rec && quiet < 2) { tip(env, HE.not_heard); await sayHe('not_heard'); still(t); tip(env, HE.tap_mic); } }
+      env.body.querySelector('.say')?.remove();
+      did = !!rec && rec !== 'skip';
+      if (did) { tip(env, HE.yours); await S.playBack(rec); still(t); await sleep(250); still(t); }
+    } else {
+      const read = h('button.btn.go', {}, 'קראתי!'); env.body.append(read); await new Promise(r => { read.onclick = r; }); still(t); read.remove();
+    }
+    tip(env, HE.hb_model, true); await model(); await sleep(700); still(t); tip(env, ''); return did;
+  }
+
+  // Choosing one card. Resolves whether the first tap was right.
+  async function choose(env, options, right, face, { hear = null, onWrong = null, cls = '' } = {}) {
+    const cards = h(`div.cards${options.length === 3 ? '.three' : ''}`); let clean = true, over = false; env.body.append(cards);
+    await new Promise(done => cards.append(...options.map(o => h(`button.pick${cls}`, { 'data-right': String(o === right), onclick: async e => {
+      const b = e.currentTarget; if (over || b.classList.contains('no')) return; env.touched = true;
+      if (o === right) { over = true; b.classList.add('right'); done(); return; }
+      clean = false; b.classList.add('no'); if (onWrong) await onWrong(o); else await sayHe('wrong'); if (!over) { await silence(); hear?.(); }
+    } }, face(o)))));
+    still(env.t); for (const c of cards.children) if (!c.classList.contains('right')) c.classList.add('no');
+    return clean;
+  }
+  async function opening(env, key, hear) { if (env.first) { await sayHe(key); still(env.t); } if (!env.touched) hear?.(); }
+  // A written word with its first or last letter in another colour, or with a gap in its place.
+  function marked(id, last, gap = false) {
+    const { part, rest } = edge(id, last), end = h(gap ? 'span.gap-letter' : 'mark', {}, gap ? '?' : part);
+    return h('span.nikud.edges', {}, last ? [rest, end] : [end, rest]);
+  }
+  const letterFace = l => h('span.nikud', {}, l);
+  // The name of a letter is said whenever it doesn't give the answer away: for a wrong letter that was tapped, and after the right one.
+  const nameOf = l => sayHe(`hl_${HE_LETTERS[l].id}`);
+  async function answer(env, letter) { await nameOf(letter); still(env.t); await sleep(300); still(env.t); }
+
+  // ---- steps ----
+  const steps = {
+    async letter(env, { letter }) {
+      const x = HE_LETTERS[letter], word = HE_WORD[x.words[0]];
+      env.body.append(ask('hb_letter', null, async () => { if (await sayHe('hb_letter') !== CUT) nameOf(letter); }), h('div.letter-card', {}, h('button.say-letter', { 'aria-label': 'השמעת שם האות', onclick: () => nameOf(letter) }, h('div.big-letter.nikud', {}, letter), h('div.letter-name.nikud', {}, x.name)), h('div.board', {}, picture(word.img), h('div.tale.nikud', {}, word.text))));
+      if (env.first) { await sayHe('hb_letter'); still(env.t); }
+      await sayHe(`hl_${x.id}`); still(env.t); await sleep(300); still(env.t); await sayHe(`hw_${word.id}`); still(env.t);
+      if (await aloud(env, `hl_${x.id}`)) remember(`l:${letter}`, true);
+    },
+    async find(env, { letter, options }) {
+      const hear = () => nameOf(letter); env.body.append(ask('lt_find', hear)); opening(env, 'lt_find', hear);
+      const clean = await choose(env, options, letter, letterFace, { hear, cls: '.letter', onWrong: nameOf }); remember(`l:${letter}`, clean); await hear(); await sleep(500); still(env.t); return clean;
+    },
+    async first(env, { letter, word, options }) {
+      const w = HE_WORD[word], hear = () => sayHe(`hw_${word}`); env.body.append(ask('lt_first', hear), h('div.row.mid', {}, picture(w.img))); opening(env, 'lt_first', hear);
+      const clean = await choose(env, options, letter, letterFace, { hear, cls: '.letter', onWrong: nameOf }); remember(`l:${letter}`, clean);
+      env.body.querySelector('.mid').append(h('div.tale.nikud', {}, w.text)); await answer(env, letter); await hear(); await sleep(600); still(env.t); return clean;
+    },
+    // Matches the final letters to their usual form.
+    async finals(env, { letters }) {
+      const top = h('div.cards'), low = h('div.cards'); let sel = null, left = letters.length; env.body.append(ask('hb_final'), top, low); if (env.first) sayHe('hb_final');
+      await new Promise(done => {
+        top.append(...L.shuffle(letters).map(l => h('button.pick.letter', { 'data-big': l, onclick: e => { const b = e.currentTarget; if (b.disabled) return; sel = { l, b }; for (const c of top.children) c.classList.toggle('sel', c === b); sayHe(`hl_${HE_LETTERS[HE_LETTERS[l].regular].id}`); } }, HE_LETTERS[l].regular)));
+        low.append(...L.shuffle(letters).map(l => h('button.pick.letter', { 'data-small': l, onclick: e => {
+          const b = e.currentTarget; if (!sel || b.disabled) return; if (sel.l !== l) { shake(b); return; }
+          for (const x of [b, sel.b]) { x.disabled = true; x.classList.remove('sel'); x.classList.add('right'); } sel = null; sayHe(`hl_${HE_LETTERS[l].id}`); if (!--left) done();
+        } }, l)));
+      });
+      await sleep(1400); still(env.t);
+    },
+    async vowel(env, { vowel }) {
+      const v = HE_VOWELS.find(x => x.id === vowel), cards = h('div.cards'), some = L.syllableIds(vowel).slice(0, 4).map(id => id.slice(2)); let left = new Set(some);
+      env.body.append(ask('hb_vowel'), h('div.tale.nikud', {}, v.name), cards);
+      const all = new Promise(done => cards.append(...some.map(s => h('button.pick.letter.nikud', { 'data-right': 'true', onclick: async e => { e.currentTarget.classList.add('right'); left.delete(s); await sayHe(sylKey(s)); if (!left.size) done(); } }, s))));
+      if (env.first) sayHe('hb_vowel'); await all; await sleep(500); still(env.t);
+    },
+    async syllable(env, { syllable, options }) {
+      const hear = () => sayHe(sylKey(syllable)); env.body.append(ask('hb_syl', hear)); opening(env, 'hb_syl', hear);
+      const clean = await choose(env, options, syllable, letterFace, { hear, cls: '.letter', onWrong: o => sayHe(sylKey(o)) }); remember(`s:${syllable}`, clean); await hear(); await sleep(500); still(env.t); return clean;
+    },
+    async readSyllable(env, { syllable }) {
+      env.body.append(ask('hb_sylread'), h('div.print.nikud', {}, syllable)); if (env.first) { await sayHe('hb_sylread'); still(env.t); }
+      if (await aloud(env, sylKey(syllable)) && !store()[`s:${syllable}`]) remember(`s:${syllable}`, true);
+    },
+    async starts(env, { syllable, word, options }) {
+      env.body.append(ask('hb_starts'), h('div.print.nikud', {}, syllable)); opening(env, 'hb_starts');
+      const clean = await choose(env, options, word, w => picture(HE_WORD[w].img), { onWrong: w => sayHe(`hw_${w}`) });
+      env.body.append(h('div.tale.nikud', {}, HE_WORD[word].text)); await sayHe(`hw_${word}`); await sleep(600); still(env.t); return clean;
+    },
+    async read(env, { word }) {
+      const w = HE_WORD[word], pic = h('div.row.mid', { style: 'visibility:hidden' }, picture(w.img));
+      env.body.append(ask('rd_word'), h('div.print.nikud', {}, w.text), pic); if (env.first) { await sayHe('rd_word'); still(env.t); }
+      const show = env.perch.tip; const did = await aloud(env, `hw_${word}`); show.textContent = ''; pic.style.visibility = ''; if (did) remember(`w:${word}`, true); await sleep(1100); still(env.t);
+    },
+    async pick(env, { word, options }) {
+      env.body.append(ask('rd_pick'), h('div.print.nikud', {}, HE_WORD[word].text)); opening(env, 'rd_pick');
+      const clean = await choose(env, options, word, w => picture(HE_WORD[w].img), { onWrong: w => sayHe(`hw_${w}`) }); remember(`w:${word}`, clean); await sayHe(`hw_${word}`); await sleep(500); still(env.t); return clean;
+    },
+    async which(env, { word, options }) {
+      env.body.append(ask('hb_which'), h('div.row.mid', {}, picture(HE_WORD[word].img))); opening(env, 'hb_which');
+      const clean = await choose(env, options, word, w => h('span.nikud', {}, HE_WORD[w].text), { cls: '.he-word', onWrong: w => sayHe(`hw_${w}`) }); remember(`w:${word}`, clean); await sayHe(`hw_${word}`); await sleep(500); still(env.t); return clean;
+    },
+    async build(env, { word }) {
+      const w = HE_WORD[word], slots = w.parts.map(() => h('span.slot.nikud')), tiles = h('div.row'), hear = () => sayHe(`hw_${word}`); let at = 0, misses = 0, helped = false;
+      env.body.append(ask('hb_build', hear), h('div.row.mid', {}, picture(w.img)), h('div.row.slots', {}, slots), tiles); opening(env, 'hb_build', hear);
+      let order = L.shuffle(w.parts); while (order.join() === w.parts.join() && new Set(order).size > 1) order = L.shuffle(w.parts);
+      await new Promise(done => tiles.append(...order.map(p => h('button.pick.letter.tile-letter.nikud', { 'data-tile': p, onclick: e => {
+        const b = e.currentTarget; if (b.disabled || at >= slots.length) return;
+        if (p !== w.parts[at]) { shake(b); if (++misses >= 2) { helped = true; for (const c of tiles.children) c.classList.toggle('sel', !c.disabled && c.dataset.tile === w.parts[at]); } return; }
+        b.disabled = true; for (const c of tiles.children) c.classList.remove('sel'); slots[at].textContent = p; slots[at++].classList.add('full'); misses = 0; if (at === slots.length) done();
+      } }, p))));
+      await sleep(400); still(env.t); tiles.remove(); if (await aloud(env, `hw_${word}`) || !helped) remember(`w:${word}`, true);   // building it without help shows that the word was read
+    },
+    // By ear only: which word opens or closes with the same sound. Every picture is named, so nobody has to guess what it shows.
+    async same(env, { word, mate, last, key, options }) {
+      const ask1 = last ? 'hb_close_same' : 'hb_open_same';
+      const hear = async () => {
+        if (await sayHe(`hw_${word}`) === CUT) return; await sleep(450);
+        for (const [i, o] of options.entries()) { if (env.touched) return; const card = env.body.querySelector('.cards')?.children[i]; card?.classList.add('sel'); const cut = await sayHe(`hw_${o}`); card?.classList.remove('sel'); if (cut === CUT) return; await sleep(250); }
+      };
+      env.body.append(ask(ask1, () => { env.touched = false; hear(); }), h('div.row.mid', {}, picture(HE_WORD[word].img))); opening(env, ask1, hear);
+      const clean = await choose(env, options, mate, w => picture(HE_WORD[w].img), { onWrong: w => sayHe(`hw_${w}`) }); remember(`${key}:${word}`, clean);
+      env.body.querySelector('.mid').append(h('div.tale', {}, marked(word, last)), h('div.tale', {}, marked(mate, last)));
+      await sayHe(`hw_${word}`); still(env.t); await sleep(250); still(env.t); await sayHe(`hw_${mate}`); await sleep(900); still(env.t); return clean;
+    },
+    async edge(env, { word, last, key, options }) {
+      const w = HE_WORD[word], hear = () => sayHe(`hw_${word}`), what = last ? 'hb_close' : 'lt_first'; env.body.append(ask(what, hear), h('div.row.mid', {}, picture(w.img))); opening(env, what, hear);
+      const clean = await choose(env, options, edge(word, last).letter, letterFace, { hear, cls: '.letter', onWrong: nameOf }); remember(`${key}:${word}`, clean);
+      env.body.querySelector('.mid').append(h('div.tale', {}, marked(word, last))); await answer(env, edge(word, last).letter); await hear(); await sleep(900); still(env.t); return clean;
+    },
+    async missing(env, { word, last, key, options }) {
+      const w = HE_WORD[word], hear = () => sayHe(`hw_${word}`), what = last ? 'hb_close_fill' : 'hb_open_fill', text = h('div.tale.fill', {}, marked(word, last, true));
+      env.body.append(ask(what, hear), h('div.row.mid', {}, picture(w.img), text)); opening(env, what, hear);
+      const clean = await choose(env, options, edge(word, last).letter, letterFace, { hear, cls: '.letter', onWrong: nameOf }); remember(`${key}:${word}`, clean);
+      text.replaceChildren(marked(word, last)); env.body.querySelector('.cards')?.remove(); await answer(env, edge(word, last).letter); await aloud(env, `hw_${word}`); return clean;
+    },
+  };
+
+  // what: { sounds }, { letters: group }, { vowel } or { words: set }.
+  async function round(what) {
+    const from = show(h('main')), mic = await S.micReady(); still(from);
+    const plan = L.hebrewRound(store(), what, mic), { right, total } = await play(plan, mic);
+    finish(L.starsFor(right, total), () => run(() => round(what)), menu, metLine(plan));
+  }
+  const metLine = plan => h('p.nikud', {}, [...new Set(plan.map(s => s.word ? HE_WORD[s.word].text : s.syllable ?? s.letter).filter(Boolean))].join('   '));
+  async function play(plan, mic, day = null) {
+    let right = 0, total = 0; within = day;
+    for (const [i, s] of plan.entries()) {
+      const env = { ...frame(i, plan.length), mic, first: i === plan.findIndex(x => x.kind === s.kind), touched: false }, r = await steps[s.kind](env, s); still(env.t);
+      if (typeof r === 'boolean') { total++; if (r) right++; }
+    }
+    return { right, total };
+  }
+
+  // The child reads each page, and then Tuki reads it. One question at the end checks understanding.
+  async function story(id) {
+    const s = HE_STORIES[id], from = show(h('main')), mic = await S.micReady(); still(from);
+    const n = s.pages.length + 1; let read = 0; within = null;
+    for (const [i, [text, bg, items]] of s.pages.entries()) {
+      const env = { ...frame(i, n), mic }; env.body.classList.add('reading');
+      env.body.append(scene({ bg, items }), h('p.tale.nikud.he-page', {}, text)); if (i === 0) { await sayHe('hb_page'); still(env.t); }
+      if (await aloud(env, `hr_${id}_${i + 1}`)) read++;
+      const next = h('button.btn.go', {}, 'הלאה'); env.body.append(h('div.row', {}, roundBtn('speaker', 'השמעת העמוד', () => sayHe(`hr_${id}_${i + 1}`)), next)); await new Promise(r => { next.onclick = r; }); still(env.t);
+    }
+    const env = { ...frame(n - 1, n), mic }, [q, right, wrong] = s.question, hear = () => sayHe(`hr_${id}_q`);
+    env.body.append(h('div.ask', {}, h('h1.nikud', {}, q), roundBtn('speaker', 'השמעת השאלה', hear))); hear();
+    const clean = await choose(env, L.shuffle([right, ...wrong]), right, w => picture(HE_WORD[w].img), { hear, onWrong: w => sayHe(`hw_${w}`) });
+    await sayHe(`hw_${right}`); await sleep(500); still(env.t);
+    if (read) remember(`r:${id}`, true); finish(clean ? 3 : 2, () => run(() => story(id)), menu, h('p.nikud', {}, s.title));
+  }
+  return { menu, play, metLine };
+}
+// Microphone recording and offline checking. Nothing recorded is ever written to disk or sent anywhere:
+// the samples live in memory until the next question replaces them.
+import { WORDS } from '../data/words.js';
+import { ENGINES } from './engines/index.js';
+
+let current = ENGINES[0].id;
+const broken = new Set();   // engines that could not start on this computer
+export const useEngine = id => { current = ENGINES.some(e => e.id === id) ? id : ENGINES[0].id; };
+async function engine() {
+  for (const id of new Set([current, ENGINES[0].id])) {
+    if (broken.has(id)) continue;
+    try { const e = await ENGINES.find(x => x.id === id).open(); await e.load(); return e; }
+    catch (x) { console.warn(`speech engine ${id} could not start`, x); if (id !== ENGINES[0].id) broken.add(id); }
+  }
+  throw new Error('no speech engine');
+}
+// Gets the chosen model ready before it is needed.
+export const loadModel = () => engine();
+// For the parent area: resolves whether the chosen engine itself started, rather than the fallback.
+export async function engineWorks() { const id = current; broken.delete(id); await engine(); return !broken.has(id); }
+
+const norm = s => s.toLowerCase().replace(/_/g, ' ').replace(/[.,!?]/g, '').trim();
+
+// Words that sound close to each other are left out of the "other words" list,
+// so a near miss by a young child is accepted instead of being heard as a different word.
+const CLOSE = [['ear', 'eye'], ['bed', 'bread', 'red'], ['foot', 'food'], ['ten', 'one'], ['tooth', 'two', 'foot'], ['mom', 'mouth'],
+  ['cake', 'key'], ['duck', 'dog'], ['pig', 'pink', 'big'], ['cat', 'car'], ['house', 'mouth'], ['ball', 'bird'], ['nose', 'house'], ['grandma', 'grandpa'], ['no', 'nose'],
+  ['hat', 'cat', 'hand'], ['mouse', 'mouth', 'house'], ['tree', 'three', 'train'], ['rain', 'train', 'rainbow'], ['star', 'car'], ['socks', 'sick', 'six'], ['snow', 'nose'],
+  ['clock', 'cloud'], ['door', 'dog'], ['boat', 'coat', 'bike'], ['bear', 'bird'], ['bee', 'baby', 'pea'], ['bus', 'bath', 'bag'], ['moon', 'mom'], ['light', 'leg'], ['sun', 'one', 'sad'], ['shirt', 'shoe', 'sheep'], ['fox', 'foot'], ['pants', 'plane'], ['juice', 'shoes'], ['truck', 'duck']];
+export function othersFor(accept) {
+  const a = accept.map(norm), close = new Set(CLOSE.filter(g => g.some(x => a.includes(x))).flat());
+  return WORDS.flatMap(w => [w.en, ...w.alt]).map(norm).filter(w => !a.includes(w) && !close.has(w));
+}
+export function matches(text, accept) {
+  const t = ` ${norm(text)} `;
+  return accept.some(a => t.includes(` ${norm(a)} `));
+}
+
+// The handful of other words the recogniser may choose instead. More choices refuse more children by mistake.
+export function rivals(accept, expect = []) {
+  const all = othersFor(accept), step = Math.max(1, Math.floor(all.length / 14)), close = new Set(CLOSE.filter(g => g.some(x => accept.map(norm).includes(x))).flat());
+  const likely = expect.map(norm).filter(w => !accept.map(norm).includes(w) && !close.has(w));
+  return [...new Set([...likely, ...all.filter((_, i) => i % step === 0)])].slice(0, Math.max(14, likely.length));
+}
+// Resolves { ok, text }. expect: words the child is likely to say instead, so the app can tell which one it was.
+export async function check(samples, rate, accept, expect = []) {
+  const good = t => matches(t, accept), text = await (await engine()).hear(samples, rate, { accept: accept.map(norm), others: rivals(accept, expect), expected: expect.map(norm), good });
+  return { ok: good(text), text };
+}
+
+// ---- microphone ----
+let ctx = null, stream = null;
+// While Android asks for permission the app is behind the question, and a sound that starts there is lost.
+const inFront = () => !document.hidden ? null : new Promise(ok => { const f = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', f); ok(); } }; document.addEventListener('visibilitychange', f); });
+export async function micReady() {
+  if (stream?.active) return true;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    ctx ??= new AudioContext();
+    if (!ctx.grab) { await ctx.audioWorklet.addModule(new URL('./recorder.worklet.js', import.meta.url).href); ctx.grab = true; }
+    await inFront(); return true;
+  } catch (e) { console.warn('no microphone', e.name); await inFront(); return false; }
+}
+// Turns the microphone off, so the "in use" light is not left on between rounds.
+export function micOff() { stream?.getTracks().forEach(t => t.stop()); stream = null; }
+
+// Records until the child stops talking. Resolves samples, or null if nothing was said.
+// wait: seconds to wait for the child to start. least: seconds of sound that count as talking; shorter noises are ignored.
+let halt = null;
+export const stopRecording = () => halt?.();
+export async function record({ onLevel = () => {}, stop, wait = 5, least = 0 } = {}) {
+  await ctx.resume();
+  const rate = ctx.sampleRate, src = ctx.createMediaStreamSource(stream), node = new AudioWorkletNode(ctx, 'grab');
+  const chunks = []; let n = 0, floor = 0.01, start = -1, last = -1, loud = 0, done;
+  const finished = new Promise(r => { done = r; }); halt = () => { start = -1; done(); };
+  node.port.onmessage = ({ data }) => {
+    chunks.push(data); n += data.length;
+    let e = 0; for (const x of data) e += x * x;
+    const v = Math.sqrt(e / data.length), t = n / rate;
+    if (t < 0.25) { floor = Math.min(0.03, Math.max(floor, v)); }
+    else if (v > Math.max(0.012, floor * 2.2)) { if (start < 0) start = t; last = t; loud += data.length / rate; }
+    onLevel(Math.min(1, v * 7));
+    if (start >= 0 && t - last > 0.9 && loud < least) { start = -1; loud = 0; }     // a click or a bump, not a word
+    if ((start >= 0 && (t - last > 0.9 || t - start > 7)) || (start < 0 && t > wait)) done();
+  };
+  stop?.then(() => done());
+  src.connect(node);
+  await finished; halt = null;
+  src.disconnect(); node.port.onmessage = null; onLevel(0);
+  if (start < 0) return null;
+  const all = new Float32Array(n); let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
+  return { samples: all.slice(Math.max(0, Math.floor((start - 0.25) * rate)), Math.min(n, Math.ceil((last + 0.35) * rate))), rate };
+}
+export function playBack({ samples, rate }) {
+  const peak = samples.reduce((m, x) => Math.max(m, Math.abs(x)), 0.05);
+  const b = ctx.createBuffer(1, samples.length, rate), s = ctx.createBufferSource(), g = ctx.createGain();
+  b.copyToChannel(samples, 0); g.gain.value = Math.min(6, 0.8 / peak); s.buffer = b; s.connect(g).connect(ctx.destination);
+  return new Promise(r => { s.onended = r; s.start(); });
+}
