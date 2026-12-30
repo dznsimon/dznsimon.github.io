@@ -1,0 +1,191 @@
+// The Hebrew reading section: letters, syllables with × ×™×§×•×“, short words, and very short stories.
+// Written forms carry full × ×™×§×•×“. The app has no Hebrew speech recogniser, so the child reads aloud, hears the recording, and then hears Tuki.
+
+// ---- letters ----
+// [letter, name on the screen, name for the voice (phonemes), a word that starts with it (for final letters: ends with it)]
+export const HE_GROUPS = [
+  { id: 'g1', letters: ['×ž', '×©', '×œ', '×¨', '×‘'] },
+  { id: 'g2', letters: ['×ª', '× ', '×§', '×“', '×”'] },
+  { id: 'g3', letters: ['×', '×¡', '×—', '×’', '×¤'] },
+  { id: 'g4', letters: ['×™', '×›', '×–', '×˜', '×•'] },
+  { id: 'g5', letters: ['×¢', '×¦', '×', '×Ÿ', '×š', '×£', '×¥'] },
+];
+export const HE_LETTERS = Object.fromEntries([
+  ['×', 'alef', '×Ö¸×œÖ¶×£', 'Ê”Ëˆalef', ['arnav', 'arye']], ['×‘', 'bet', '×‘ÖµÖ¼×™×ª', 'bËˆet', ['bayit', 'balon', 'banana']], ['×’', 'gimel', '×’Ö´Ö¼×™×žÖ¶×œ', 'É¡Ëˆimel', ['gezer', 'glida']],
+  ['×“', 'dalet', '×“Ö¸Ö¼×œÖ¶×ª', 'dËˆalet', ['dag', 'dov', 'delet']], ['×”', 'he', '×”Öµ×™', 'hËˆej', ['har']], ['×•', 'vav', '×•Ö¸×•', 'vËˆav', ['vered']], ['×–', 'zayin', '×–Ö·×™Ö´×Ÿ', 'zËˆajin', ['zeev', 'zebra']],
+  ['×—', 'chet', '×—Öµ×™×ª', 'Ï‡Ëˆet', ['chatul', 'chalon']], ['×˜', 'tet', '×˜Öµ×™×ª', 'tËˆet', ['til', 'tabaat']], ['×™', 'yod', '×™×•Ö¼×“', 'jËˆud', ['yad', 'yareach', 'yeled']], ['×›', 'kaf', '×›Ö¸Ö¼×£', 'kËˆaf', ['kelev', 'kadur', 'kos']],
+  ['×œ', 'lamed', '×œÖ¸×žÖ¶×“', 'lËˆamed', ['lev', 'lechem', 'limon']], ['×ž', 'mem', '×žÖµ×', 'mËˆem', ['mapa', 'mita', 'mafteach']], ['× ', 'nun', '× ×•Ö¼×Ÿ', 'nËˆun', ['nachash', 'ner', 'naal']], ['×¡', 'samech', '×¡Ö¸×žÖ¶×šÖ°', 'sËˆameÏ‡', ['sus', 'sira']],
+  ['×¢', 'ayin', '×¢Ö·×™Ö´×Ÿ', 'Ê”Ëˆajin', ['ets', 'uga', 'et']], ['×¤', 'pe', '×¤ÖµÖ¼×', 'pËˆe', ['pil', 'para', 'parpar']], ['×¦', 'tsadi', '×¦Ö·×“Ö´Ö¼×™×§', 'tsadËˆik', ['tsav', 'tsipor']], ['×§', 'kuf', '×§×•Ö¼×£', 'kËˆuf', ['kof', 'keshet']],
+  ['×¨', 'resh', '×¨Öµ×™×©×', 'ÊËˆeÊƒ', ['regel', 'rakevet']], ['×©', 'shin', '×©Ö´××™×Ÿ', 'ÊƒËˆin', ['shen', 'shemesh', 'shaon']], ['×ª', 'tav', '×ªÖ¸Ö¼×£', 'tËˆaf', ['tut', 'tik', 'tapuach']],
+  ['×', 'mem2', '×žÖµ× ×¡×•Ö¹×¤Ö´×™×ª', 'mËˆem sofËˆit', ['lechem'], '×ž'], ['×Ÿ', 'nun2', '× ×•Ö¼×Ÿ ×¡×•Ö¹×¤Ö´×™×ª', 'nËˆun sofËˆit', ['shen', 'balon', 'limon'], '× '], ['×š', 'kaf2', '×›Ö¸Ö¼×£ ×¡×•Ö¹×¤Ö´×™×ª', 'kËˆaf sofËˆit', ['karich'], '×›'],
+  ['×£', 'pe2', '×¤ÖµÖ¼× ×¡×•Ö¹×¤Ö´×™×ª', 'pËˆe sofËˆit', ['kof', 'kaf'], '×¤'], ['×¥', 'tsadi2', '×¦Ö·×“Ö´Ö¼×™×§ ×¡×•Ö¹×¤Ö´×™×ª', 'tsadËˆik sofËˆit', ['ets'], '×¦'],
+].map(([l, id, name, say, words, regular = null]) => [l, { l, id, name, say, words, regular }]));
+export const HE_CLOSE = ['×‘×›× ×’', '×“×¨×š×Ÿ', '×”×—×ª', '×•×–×™×Ÿ', '××¡', '×˜×ž', '×¢×¦', '×©×¡', '×’× ', '×§×£', '×£×¥'];
+
+// ---- words ----
+// id: [syllables, picture]. The parts are the pieces of the building game.
+const W = (id, parts, img) => [id, { id, parts: parts.split('|'), text: parts.replaceAll('|', ''), img }];
+export const HE_WORD = Object.fromEntries([
+  W('dag', '×“Ö¸Ö¼|×’', 'fish'), W('yad', '×™Ö¸|×“', 'hand-with-fingers-splayed'), W('har', '×”Ö·|×¨', 'mountain'), W('tsav', '×¦Ö¸|×‘', 'turtle'), W('para', '×¤Ö¸Ö¼|×¨Ö¸×”', 'cow-face'), W('mapa', '×žÖ·|×¤Ö¸Ö¼×”', 'world-map'),
+  W('banana', '×‘Ö¸Ö¼|× Ö¸|× Ö¸×”', 'banana'), W('nachash', '× Ö¸|×—Ö¸×©×', 'snake'), W('kaf', '×›Ö·Ö¼|×£', 'spoon'), W('naal', '× Ö·|×¢Ö·×œ', 'running-shoe'),
+  W('pil', '×¤Ö´Ö¼×™|×œ', 'elephant'), W('tik', '×ªÖ´Ö¼×™|×§', 'backpack'), W('til', '×˜Ö´×™|×œ', 'rocket'), W('kof', '×§×•Ö¹|×£', 'monkey-face'), W('dov', '×“Ö¹Ö¼|×‘', 'bear'), W('kos', '×›Ö¼×•Ö¹|×¡', 'teacup-without-handle'), W('sus', '×¡×•Ö¼|×¡', 'horse-face'),
+  W('tut', '×ªÖ¼×•Ö¼|×ª', 'strawberry'), W('chatul', '×—Ö¸|×ª×•Ö¼×œ', 'cat-face'), W('chalon', '×—Ö·|×œÖ¼×•Ö¹×Ÿ', 'window'), W('balon', '×‘Ö·Ö¼|×œÖ¼×•Ö¹×Ÿ', 'balloon'), W('kadur', '×›Ö·Ö¼|×“Ö¼×•Ö¼×¨', 'soccer-ball'),
+  W('shen', '×©Öµ×|×Ÿ', 'tooth'), W('ets', '×¢Öµ|×¥', 'deciduous-tree'), W('ner', '× Öµ|×¨', 'candle'), W('et', '×¢Öµ|×˜', 'pen'), W('lev', '×œÖµ|×‘', 'red-heart'), W('lechem', '×œÖ¶|×—Ö¶×', 'bread'), W('shemesh', '×©Ö¶×|×žÖ¶×©×', 'sun'), W('kelev', '×›Ö¶Ö¼|×œÖ¶×‘', 'dog-face'),
+  W('gezer', '×’Ö¶Ö¼|×–Ö¶×¨', 'carrot'), W('yeled', '×™Ö¶|×œÖ¶×“', 'boy'), W('delet', '×“Ö¶Ö¼|×œÖ¶×ª', 'door'), W('regel', '×¨Ö¶|×’Ö¶×œ', 'leg'), W('vered', '×•Ö¶|×¨Ö¶×“', 'rose'), W('keshet', '×§Ö¶|×©Ö¶××ª', 'rainbow'), W('zeev', '×–Ö°|×Öµ×‘', 'wolf'),
+  W('mita', '×žÖ´|×˜Ö¸Ö¼×”', 'bed'), W('sira', '×¡Ö´×™|×¨Ö¸×”', 'sailboat'), W('limon', '×œÖ´×™|×ž×•Ö¹×Ÿ', 'lemon'), W('uga', '×¢×•Ö¼|×’Ö¸×”', 'birthday-cake'), W('tsipor', '×¦Ö´|×¤Ö¼×•Ö¹×¨', 'bird'), W('arnav', '×Ö·×¨Ö°|× Ö¸×‘', 'rabbit-face'), W('parpar', '×¤Ö·Ö¼×¨Ö°|×¤Ö·Ö¼×¨', 'butterfly'),
+  W('mafteach', '×žÖ·×¤Ö°|×ªÖµÖ¼|×—Ö·', 'key'), W('tapuach', '×ªÖ·Ö¼|×¤Ö¼×•Ö¼|×—Ö·', 'red-apple'), W('glida', '×’Ö°Ö¼×œÖ´×™|×“Ö¸×”', 'ice-cream'), W('shaon', '×©Ö¸×|×¢×•Ö¹×Ÿ', 'alarm-clock'), W('rakevet', '×¨Ö·|×›Ö¶Ö¼|×‘Ö¶×ª', 'locomotive'), W('karich', '×›Ö¸Ö¼|×¨Ö´×™×šÖ°', 'sandwich'),
+  W('bayit', '×‘Ö·Ö¼|×™Ö´×ª', 'house'), W('yareach', '×™Ö¸|×¨Öµ|×—Ö·', 'crescent-moon'), W('arye', '×Ö·×¨Ö°|×™Öµ×”', 'lion'), W('tabaat', '×˜Ö·|×‘Ö·Ö¼|×¢Ö·×ª', 'ring'), W('zebra', '×–Ö¶|×‘Ö°Ö¼|×¨Ö¸×”', 'zebra'),
+  W('yam', '×™Ö¸|×', 'water-wave'), W('geshem', '×’Ö¶Ö¼|×©Ö¶××', 'cloud-with-rain'), W('sulam', '×¡Ö»|×œÖ¸Ö¼×', 'ladder'), W('af', '×Ö·|×£', 'nose'), W('kesef', '×›Ö¶Ö¼|×¡Ö¶×£', 'money-bag'), W('nasich', '× Ö¸|×¡Ö´×™×šÖ°', 'prince'), W('chets', '×—Öµ|×¥', 'bow-and-arrow'),
+]);
+export const HE_WORD_SETS = [
+  { id: 'a', he: '×ž×™×œ×™× ×¢× ×§×ž×¥ ×•×¤×ª×—', words: ['dag', 'yad', 'har', 'tsav', 'para', 'mapa', 'banana', 'nachash', 'kaf', 'naal'] },
+  { id: 'iou', he: '×ž×™×œ×™× ×¢× ×—×™×¨×™×§, ×—×•×œ× ×•×©×•×¨×•×§', words: ['pil', 'tik', 'til', 'kof', 'dov', 'kos', 'sus', 'tut', 'chatul', 'chalon', 'balon', 'kadur'] },
+  { id: 'e', he: '×ž×™×œ×™× ×¢× ×¦×™×¨×” ×•×¡×’×•×œ', words: ['shen', 'ets', 'ner', 'et', 'lev', 'lechem', 'shemesh', 'kelev', 'gezer', 'yeled', 'delet', 'regel', 'vered', 'keshet'] },
+  { id: 'long', he: '×ž×™×œ×™× ××¨×•×›×•×ª ×™×•×ª×¨', words: ['mita', 'sira', 'limon', 'uga', 'tsipor', 'arnav', 'parpar', 'mafteach', 'tapuach', 'glida', 'shaon', 'rakevet', 'bayit', 'karich'] },
+];
+
+// ---- syllables ----
+// The sound of each letter as written at the start of a syllable, for file names and for telling sounds apart.
+const DOT = 'Ö¼', SOUND = { '×': '', '×¢': '', '×‘': 'v', ['×‘' + DOT]: 'b', '×’': 'g', '×“': 'd', '×”': 'h', '×•': 'v', '×–': 'z', '×—': 'ch', '×˜': 't', '×™': 'y', '×›': 'ch', ['×›' + DOT]: 'k', '×œ': 'l', '×ž': 'm', '× ': 'n', '×¡': 's', '×¤': 'f', ['×¤' + DOT]: 'p', '×¦': 'ts', '×§': 'k', '×¨': 'r', '×©': 'sh', '×ª': 't' };
+const VOWEL = { 'Ö¸': 'a', 'Ö·': 'a', 'Ö´': 'i', 'Öµ': 'e', 'Ö¶': 'e', 'Ö¹': 'o', 'Ö»': 'u' };
+export function soundOf(syllable) {
+  const m = syllable.match(/^([×-×ª])([Ö‘-×‡]*)(×•[Ö¼Ö¹])?/); if (!m) return null;
+  const [, l, marks, vav] = m, dotted = marks.includes(DOT), v = [...marks].map(c => VOWEL[c]).find(Boolean) ?? (vav ? (vav[1] === DOT ? 'u' : 'o') : null);
+  return v === null ? null : (SOUND[l + (dotted ? DOT : '')] ?? SOUND[l]) + v;
+}
+
+// ---- the opening and the closing sound of a word ----
+// A letter with its × ×™×§×•×“, at each end of the written word.
+const ENDS = w => [w.text.match(/^[×-×ª][Ö‘-×‡]*/)[0], w.text.match(/[×-×ª][Ö‘-×‡]*$/)[0]];
+const heard = part => SOUND[part[0] + (part.includes(DOT) ? DOT : '')] ?? SOUND[part[0]] ?? { '×š': 'ch', '×': 'm', '×Ÿ': 'n', '×£': 'f', '×¥': 'ts' }[part[0]];
+export const edge = (id, last) => { const w = HE_WORD[id], part = ENDS(w)[+last]; return { part, letter: part[0], sound: heard(part), rest: last ? w.text.slice(0, -part.length) : w.text.slice(part.length) }; };
+// Letters that can sound like each sound. A wrong option never does.
+export const HE_ALIKE = { '': '××¢×”', h: '×”××¢', b: '×‘×¤', v: '×‘×•', ch: '×—×›×š', t: '×˜×ª', k: '×§×›', s: '×¡×©×¦×¥', sh: '×©×¡×¦×¥', ts: '×¦×¥×¡×©', f: '×¤×£×‘', p: '×¤×£×‘', m: '×ž×', n: '× ×Ÿ', y: '×™' };
+const spokenWords = Object.keys(HE_WORD), FINAL = '×š××Ÿ×£×¥';
+export const HE_SOUNDS = [
+  { id: 'first', key: 'f', last: false, he: '×”×¦×œ×™×œ ×”×¤×•×ª×—', example: 'shemesh', words: spokenWords },
+  // A silent ×” at the end, as in ×¢×•×’×”, has no closing sound to hear.
+  { id: 'last', key: 'e', last: true, he: '×”×¦×œ×™×œ ×”×¡×•×’×¨', example: 'yeled', words: spokenWords.filter(id => edge(id, true).letter !== '×”') },
+  { id: 'finals', key: 'z', last: true, he: '××•×ª×™×•×ª ×¡×•×¤×™×•×ª', example: 'lechem', words: spokenWords.filter(id => FINAL.includes(edge(id, true).letter)) },
+];
+const LETTERS_FOR = ['×ž', '×©×', '×œ', '×¨', '×‘Ö¼', '×ªÖ¼', '× ', '×§', '×“Ö¼', '×”', '×¡', '×—', '×’Ö¼', '×¤Ö¼', '×™', '×–', '×¦', '×'];
+export const HE_VOWELS = [
+  { id: 'a', name: '×§Ö¸×žÖ¸×¥ ×•Ö¼×¤Ö·×ªÖ¸Ö¼×—', signs: ['Ö¸', 'Ö·'], examples: ['×žÖ¸', '×žÖ·'] },
+  { id: 'i', name: '×—Ö´×™×¨Ö´×™×§', signs: ['Ö´'], examples: ['×žÖ´', '×žÖ´×™'] },
+  { id: 'o', name: '×—×•Ö¹×œÖ¸×', signs: ['Ö¹', '×•Ö¹'], examples: ['×žÖ¹', '×ž×•Ö¹'] },
+  { id: 'u', name: '×©××•Ö¼×¨×•Ö¼×§ ×•Ö°×§Ö»×‘Ö¼×•Ö¼×¥', signs: ['×•Ö¼', 'Ö»'], examples: ['×ž×•Ö¼', '×žÖ»'] },
+  { id: 'e', name: '×¦Öµ×™×¨Ö¶×” ×•Ö°×¡Ö¶×’Ö¼×•Ö¹×œ', signs: ['Öµ', 'Ö¶'], examples: ['×žÖµ', '×žÖ¶'] },
+];
+export const syllables = v => { const { signs } = HE_VOWELS.find(x => x.id === v); return LETTERS_FOR.map((l, i) => l + signs[i % signs.length]); };
+
+// ---- stories ----
+// Page: [text, background, pictures as [name, x, y, size, extra]]. question: [text, the right picture, wrong pictures], pictures from the words above.
+export const HE_STORIES = {
+  cat: { title: '×”Ö¶×—Ö¸×ª×•Ö¼×œ ×‘Ö·Ö¼×‘Ö·Ö¼×™Ö´×ª', pages: [
+    ['×”Ö´× ÖµÖ¼×” ×—Ö¸×ª×•Ö¼×œ.', 'room', [['cat-face', 50, 62, 34]]], ['×”Ö¶×—Ö¸×ª×•Ö¼×œ ×¢Ö·×œ ×”Ö·×žÖ´Ö¼×˜Ö¸Ö¼×”.', 'room', [['bed', 50, 66, 52], ['cat-face', 56, 44, 20]]], ['×”Ö¶×—Ö¸×ª×•Ö¼×œ ×¨×•Ö¹×¦Ö¶×” ×—Ö¸×œÖ¸×‘.', 'room', [['cat-face', 34, 62, 30], ['glass-of-milk', 70, 64, 24]]], ['×¢Ö·×›Ö°×©Ö¸××• ×”Ö¶×—Ö¸×ª×•Ö¼×œ ×™Ö¸×©Öµ××Ÿ.', 'night', [['cat-face', 50, 66, 30, 'zzz']]] ],
+    question: ['×žÖ´×™ ×¢Ö·×œ ×”Ö·×žÖ´Ö¼×˜Ö¸Ö¼×”?', 'chatul', ['kelev', 'dag']] },
+  ball: { title: '×”Ö·×›Ö·Ö¼×“Ö¼×•Ö¼×¨ ×©Ö¶××œ ×“Ö¸Ö¼×Ÿ', pages: [
+    ['×œÖ°×“Ö¸×Ÿ ×™Öµ×©× ×›Ö·Ö¼×“Ö¼×•Ö¼×¨.', 'meadow', [['boy', 36, 58, 36], ['soccer-ball', 68, 74, 20]]], ['×”Ö·×›Ö·Ö¼×“Ö¼×•Ö¼×¨ ×§Ö¸×¤Ö·×¥.', 'meadow', [['soccer-ball', 50, 34, 22]]], ['×”Ö·×›Ö·Ö¼×“Ö¼×•Ö¼×¨ ×¢Ö·×œ ×”Ö¸×¢Öµ×¥.', 'tree', [['soccer-ball', 66, 26, 16], ['boy', 26, 68, 28]]], ['×Ö·×‘Ö¸Ö¼× ×¢Ö¸×–Ö·×¨ ×œÖ°×“Ö¸×Ÿ.', 'tree', [['man', 40, 60, 34], ['boy', 22, 72, 24], ['soccer-ball', 55, 80, 14]]] ],
+    question: ['×Öµ×™×¤Ö¹×” ×”Ö·×›Ö·Ö¼×“Ö¼×•Ö¼×¨?', 'ets', ['mita', 'sira']] },
+  sea: { title: '×”Ö·×“Ö¸Ö¼×’ ×•Ö°×”Ö·×¦Ö¸Ö¼×‘', pages: [
+    ['×“Ö¸Ö¼×’ ×§Ö¸×˜Ö¸×Ÿ ×‘Ö·Ö¼×™Ö¸Ö¼×.', 'water', [['fish', 50, 74, 20]]], ['×¦Ö¸×‘ ×”Ö¸×œÖ·×šÖ° ×Ö¶×œ ×”Ö·×™Ö¸Ö¼×.', 'water', [['turtle', 26, 50, 26]]], ['×”Ö·×“Ö¸Ö¼×’ ×Ö¸×žÖ·×¨: ×©Ö¸××œ×•Ö¹× ×¦Ö¸×‘!', 'water', [['fish', 36, 76, 20], ['turtle', 68, 60, 26]]], ['×”Ö·×“Ö¸Ö¼×’ ×•Ö°×”Ö·×¦Ö¸Ö¼×‘ ×—Ö²×‘Öµ×¨Ö´×™×.', 'water', [['fish', 38, 74, 22], ['turtle', 62, 72, 26], ['red-heart', 50, 44, 14]]] ],
+    question: ['×žÖ´×™ ×—Ö¸×‘Öµ×¨ ×©Ö¶××œ ×”Ö·×“Ö¸Ö¼×’?', 'tsav', ['dov', 'sus']] },
+  rain: { title: '×™×•Ö¹× ×©Ö¶××œ ×’Ö¶Ö¼×©Ö¶××', pages: [
+    ['×™×•Ö¹×¨Öµ×“ ×’Ö¶Ö¼×©Ö¶××.', 'meadow', [['cloud-with-rain', 50, 32, 42]]], ['×œÖ°× ×•Ö¹×¢Ö¸×” ×™Öµ×©× ×žÖ´×˜Ö°×¨Ö´×™Ö¸Ö¼×”.', 'meadow', [['girl', 50, 72, 30], ['umbrella', 52, 36, 34]]], ['×”Ö·×›Ö¶Ö¼×œÖ¶×‘ ×¨Ö¸×˜Ö¹×‘.', 'meadow', [['cloud-with-rain', 62, 28, 28], ['dog-face', 44, 66, 34]]], ['×¢Ö·×›Ö°×©Ö¸××• ×™Öµ×©× ×§Ö¶×©Ö¶××ª.', 'meadow', [['rainbow', 50, 38, 52]]] ],
+    question: ['×žÖ´×™ ×¨Ö¸×˜Ö¹×‘?', 'kelev', ['chatul', 'pil']] },
+  birthday: { title: '×™×•Ö¹× ×”Ö»×œÖ¶Ö¼×“Ö¶×ª', pages: [
+    ['×œÖ°×žÖ¸××™Ö¸×” ×™Öµ×©× ×™×•Ö¹× ×”Ö»×œÖ¶Ö¼×“Ö¶×ª.', 'room', [['girl', 40, 58, 36], ['wrapped-gift', 72, 72, 20]]], ['×Ö´×žÖ¸Ö¼× ×”Öµ×›Ö´×™× Ö¸×” ×¢×•Ö¼×’Ö¸×”.', 'room', [['woman', 34, 56, 34], ['birthday-cake', 68, 66, 28]]], ['×¡Ö·×‘Ö¸Ö¼× ×”Öµ×‘Ö´×™× ×‘Ö·Ö¼×œÖ¼×•Ö¹×Ÿ.', 'room', [['old-man', 36, 58, 34], ['balloon', 68, 40, 26]]], ['×žÖ¸××™Ö¸×” ×©Ö°×‚×žÖµ×—Ö¸×”!', 'room', [['girl', 50, 58, 38], ['balloon', 22, 36, 20], ['birthday-cake', 80, 70, 22]]] ],
+    question: ['×žÖ¸×” ×”Öµ×‘Ö´×™× ×¡Ö·×‘Ö¸Ö¼×?', 'balon', ['uga', 'kadur']] },
+};
+
+// ---- recordings ----
+export const bare = s => s.replace(/[Ö‘-×‡]/g, '');
+const PH = { '': 'Ê”', b: 'b', v: 'v', g: 'É¡', d: 'd', h: 'h', z: 'z', ch: 'Ï‡', t: 't', y: 'j', k: 'k', l: 'l', m: 'm', n: 'n', s: 's', f: 'f', p: 'p', ts: 'ts', r: 'Ê', sh: 'Êƒ' };
+export const sylKey = s => `hs_${soundOf(s)}`;
+const allSounds = () => [...new Set([...HE_VOWELS.flatMap(v => [...syllables(v.id), ...v.examples]), ...Object.values(HE_WORD).map(w => w.parts[0])].map(soundOf).filter(Boolean))];
+// Without × ×™×§×•×“ these would be read as other words, so the voice gets their sounds.
+const SAY = {
+  hw_mapa: 'mapËˆa.', hw_mita: 'mitËˆa.', hw_zebra: 'zËˆebÊa.', hw_tsipor: 'tsipËˆoÊ.', hw_glida: 'É¡lidËˆa.', hw_sulam: 'sulËˆam.', hw_nasich: 'nasËˆiÏ‡.', hw_chets: 'Ï‡Ëˆets.', hr_cat_2: 'haÏ‡atËˆul Ê”Ëˆal hamitËˆa.', hr_cat_q: 'mËˆi Ê”Ëˆal hamitËˆa?', hr_rain_3: 'hakËˆelev ÊatËˆov.', hr_rain_q: 'mËˆi ÊatËˆov?',
+  hr_birthday: 'jËˆom hulËˆedet.', hr_birthday_1: 'lemËˆaja jËˆeÊƒ jËˆom hulËˆedet.', hr_birthday_2: 'Ê”Ëˆima heÏ‡Ëˆina Ê”uÉ¡Ëˆa.', hr_birthday_3: 'sËˆaba hevËˆi balËˆon.', hr_birthday_4: 'mËˆaja smeÏ‡Ëˆa!', hr_birthday_q: 'mËˆa hevËˆi sËˆaba?',
+};
+// [audio name, text, true when the text is phonemes]
+export const hebrewLines = () => [
+  ...Object.values(HE_LETTERS).map(x => [`hl_${x.id}`, `${x.say}.`, true]),
+  ...allSounds().map(s => { const [, c, v] = s.match(/^(.*)([aeiou])$/); return [`hs_${s}`, `${PH[c]}Ëˆ${v}.`, true]; }),
+  ...Object.values(HE_WORD).map(w => [`hw_${w.id}`, bare(w.text)]),
+  ...Object.entries(HE_STORIES).flatMap(([id, s]) => [[`hr_${id}`, bare(s.title)], ...s.pages.map((p, i) => [`hr_${id}_${i + 1}`, bare(p[0])]), [`hr_${id}_q`, bare(s.question[0])]]),
+].map(l => SAY[l[0]] ? [l[0], SAY[l[0]], true] : l);
+ID3     #TSSE     Lavf60.16.100           ÿûPÀ                 Info        M    ))))111999BBBBJJJRRRZZZZccckkkssss{{{„„„ŒŒŒŒ”””œœœ¥¥¥¥­­­µµµ½½½½ÆÆÆÎÎÎÖÖÖÖÞÞÞçççïïïï÷÷÷ÿÿÿ    Lavc60.31            $}      M)sÆ#                               ÿûPÄ Hbø¦‡Á.`Äñ¼8@Q
+õ÷_{Œ  $csþ"Y¿ËgÀ@w·/K¯H ì¿Äõ!¿Ë©ØƒÖP[¿þ\@æ'ñ‰ßÔ^Ý
+T,üÉÀÅ<¡øh*,ò%5ó½_áä|¨Á0!cj#·š[îØòùpqó-”h~Çî8c Œ•IWeÌœ´½‡Ç9w|Y*}í–À0…Ãr‹Û0Kßöþb04EOœoÿ÷ÿ]1¢2rÂ¿Øú6yÿûRÄ °]T”€k#ª·50?oôU{~û:ûY§ÿï²fÓtñúþ£ñ°ØX i…1¥ÓÇ—æÀûS,ÁŽßNY•T%b€ºÀÖjavA#I2m€qxÎ!R¨{$@v$N À¸  pµ#¸GdDLÐÑ0Èrc$1XëÄ9£ ~,FƒžOžLBâ9ÂÈºfúnìaÿ4RÞšnk+²F§Ò6ÿõ¹qu‚¤j22“H ²P]™‹U"°N“ÿûRÄ•'O¼õ€^›ªµƒóA©J6šp[2(L³ëïƒF¦¸”‹Ð4—¥*¬ÂGÏ”KS¹ß°ÌÀy('–ÈDùÏÿ‹¿Ý3¹¼Kö}lÚþÿøŽøŸÛÿß³¶SMÊXº‘ rÉ8Ûƒ¢ò>€ÝˆPmÝÛš”GëÇ3“@ Iæ7¡…Õ9dì¼üØlt…NÝ™¾;ñß&Ï™ ‚çùùAh±"–c°s¿½ßÒV_»¹j{R“h d²P#'Å#,'ÿûRÄ ‹Ð¿Y§™Yt¤ì4óò"P´šF ¿±	½Þ4yâ‹FŸö0ôË˜'Va|k1U][‡aŠ,KÑiÜ-sÂ÷ö/];éIXÎû=({®*ae;[¿:+ÞìH‰©µEÈ—^?Œ…³¬—"IbÀ~©X¶TòFD, §ÉggO¢ïOï-Ÿsmþß“Ç:##5}“7"“ì‚ÇßÛÃ÷ßËŽ|.¥÷Éò,ª[OŠfÈqäÿ]vCD Ú?ÜÔ62ªÿûRÄ …'_§˜¯tªôö:{ç%*…¿P©œ>¥O‹û&@t4é=s… ä{Ýûª‹]ä&×]YZ´As³?³^Ï÷Wd¹®×ô’Ÿ³µž@ðÈ”ûî2Ö_ë"…(˜   ¢T$éõÑààÔÏ)d¯I–=GÐ¼½-àïjèNb ~6‚ÓöÂ¹}‚\ÀÒ™+askä°£%ÍÞÎB!ç*‡Ã!!ð‹û±×?$ÿþ„e?øõª·4Tl ”‰Ê,fÝ¢MX]ÿûRÄ	 ìÙi¬%	$m4óârv„D‡Löj&"@Œ–ÿ…e$œ_T)ÙÅ‡8¨åc±/è[½(ì\v8¡¿«×qëÅ[ÿ3?&HPÀ	]±xºÐÔ¸7P¯GÃ3XK	q;ŒJ—2°=%°y,­)´Bé‰X´æ²AÈ•fæ»déh ç²Ö•ŒyäBÙ¾yœªŽ"ª¯mÞ¦ìmU72´LuÜ”©ÞTVêŽ÷r.ê` +ØD÷£Ä¸srñUNUju"'3 ™È	ÿûRÄ $õcç˜oy¥®4ó
+"lrœÐC‹“È±“æÓ•Ö¤<Þ¨ƒ˜X*ã÷yš	¤ (&E(××J(!–…§¬É«¸°ÊeäKr”»ÿaäÏ ß”ºs¿EÛsÚ(ÉÔÏÚ.ÔHMÇ6B›K3y.B4l²—!ò5ž!þý;"‘œ­Ûnþ¹‡	3³{¸ÌR½;câƒ6fý$À¶nýÉ·¢º©ˆgzÝ/Õœ¯¼‡%ŽŠpe4R:²$,þ¥»"@ 	d@!‰‡²JÿûRÄ 
+­%_¦$OIM$¬üÄ‰8*	cÀæž(8dË0¥1ØüœÒr)@œÉ…	
+	Dañ;Ô]uk~E èã³~ŒªB±Í¦”×þmÏ«ùMfGÑÿßÖÚqiª33O„ æ@ 37AxËä23 tHP<$b&ˆüR~Wuï}¹ù ‹$LÖ)™ŠZ„kSðÁNp·DþµçrÝ~–ªö@L‹²ë^Éÿ¾µ²·WB³Ä^@ "‰@@|.@Š Ð”tZ,	JòBU¼`”<ã^íÿûRÄ€
+e%e¦$KÉ>š.|ñ•èM$
+ 8XñbÅggò½K¤sE‚?j<¤¿_Ö½YÙÖ‰]Ýç_ÊŸûÛZ#m8é.âÚË²DºífF^ '%è$²!ñæ‰la](év;
+Á7ŸND"yTcW÷{Ops‰0µ÷µ(«\ëßOOŸ^ H"HJø¢½ô©RŠš]
+W²0’$41 ˆBÄS‰gŽ0Ý¨'”, €òi™%êlÍXíõ#,r6P¢TµT¾ucÃs¿õ¤¬VÿûRÄ 
+M#gìKE›/<öÜè¾ÿèéù¬Êw!§¯Òš-­Ã“û½2héjÈT¿"ú-ˆÙv»ñÁL^èðÉÈ7¸¹A*ä4‚”C°Ó½pdJ«›êS;rîå}õÓ½YÎFn•;êZV¢rCy¿¢æ•^‰£@~=Úf
+kÛÊü‰ÁõÚÌ}•X[Ñ÷Œm.×Kq-»Óßê}?&‡!†¶ðÿ¸°h³¿Ï£P ø)û‹<\{îˆ‰"‡%¶§ÿûRÄ) 
+p}§•.±G¥-}	¨.ˆ BR =˜XK,bÅøSr44´…ðÁ–JP˜ÌoÀþÊ]J¦M‚ä’)åûîªf6–×m­¹ÿû:•¶tFU2_y÷êÞÎ‹Nƒ¨2²$û=Áãp‚e@<Îãf|±UvUø'vz4PÆP6Ø¾+—Äô×åtáÛ¯›¶Û}ß|Ô.†±h„	»Ÿc%_×µLìµ’ªŒâgdD!wwÀ ˆY¾x‰êi+Zº¨2§ÿûRÄ4 
+])w§œ¬P¢¬õ„‰à%þs»¦«¦ÿGíýöfp"bÎlÈ·Ô™æ«œäTÿ·ÿÿýhEv•èSú>ý¿-ªb
+¡8 xª{ô„Y‘Á!%Ð”æm@HIRå)¢	¡ 
+‹°+ÓHD-U5>­]°Ø»¨y£VSÆ;Œ9mªOsòÿÿ×½¥zf#gªÿõýYÿË¥§}&w÷„š ]Aš„žU,Q÷.úºuÖ‹j';Ðyü±¿"l~:E˜ÿûRÄ>€
+9%y§ˆ²YG$lµ„‰áéŸ¡P7©YT™™9ÜZ:öÛú{Û%ÉžŠ¬·_·þ·eb·º
+ÎUÆ-­’¥m@02ÊÂ\øZçqÃÍÌ?O=®[„MãèI¡HSbâ*¶¹¨ªî–¿¿ìÿ}.sØ®¡ÑTrR¿ÿÞ†Kk·‚ôÓwXÉn¤¨kÎ,Hhê‰œ¨‰ö¼ÚNÌ©ÿ™m/ ÐmAÏ±wYI3åtvš®( ìµÿ­-s˜oÿÙ×ºj{+¿ÿÿûRÄJ€
+%'u§”QQ>¤îµ„	ÚYÚ¹ŒÇ×÷s™Ó­P@1y60	¨‰ßwÁNÄb‚ìûe Ôl|”f X¢«‡œ•zäw ÖðÅ «V¾ÕÊ^4Q=W¯Õ^.\ ²D@uü8(ll·(+¯úò>‡v3,·VS‘$éÔ¢f²EÎ¦’5yõÉÓƒa€mŠ°N5GðWÂhoVQgº»÷7>Ö$š0ì÷ð?Ô+4ÑA-Ú9T42UM3S?þa±dyMÊ¢vò²œM<E§·ÿûRÄX 
+Xseì1ÁFŽî5„%¢$›Kµ„Š‘‡¿M}Ú‹¸ì „/§úH3Cù‹!é	z‰«º½LËÿÿíÿþŒ5¨„L¹A4úÞu®Q¦³­ÿÿg>:ÅouËQcu‰˜RS„Qn¦ÐÑBZì]DÛQjh'¤Õ[ÑfrU	6yº¸iÃb…T­A²êy° “½ÛK“Ýná‚1®‚Úja·5s[ÝÿýŠÊ?¢@r…gg@mTgÐ!6EHÆBK«†t^ôuz©œdÿûRÄc€
+€çq¬$MGný^±åjµ_Ca×Q¯GïŽÂô¿ýþN§ê+;æ-ŠÆ!ˆÛ«WW4ŽzÙX^szÕ…çú.Oé€p’xyP ¤ˆ	‹aQÓÓDÃÉþÅ_
+X—Ù}§-£™ÜÄvF­CëÔuX5°Ô»x.!‘QA’_ÿîš£t#s«3„t©éM~¹Œ¨<ÑÓÇWÀÕ@@·™wp ÄŒc†õ™*)OØ|5Æ;¨	½#óJ™V“º:Ç—¨8”9š5ÿûRÄn€
+Á)mÌ<¥±M +=••¨É1Re¥ý~†)å `’‰Œ‚ÈRfPÑ8:-Ý‰‚¿Aƒ…DU: à‹2è$ÈJ.âæâAŠ]9|ÕzÁõãÒZéÚm¦fè¥Ã·Ë©¼ÐtâyEábAˆ)ÿýlè¥ÿüˆaÎÚÌ†jµRÞöeà³Œ_‚½ª@`–»˜pÅ,öªr—ÛU=¨8¬¶uÑHÙ°²U/î"^kzgeÙHE\™T¼²edáÔ\]	AoÿûRÄw€
+ôwWí$ìÁ^ ªý¦pÿò7O~íÐ,Mœ£™¨™º”·¥K2ØLª¡ÙEú¿°éÔ$æf éI†rîP˜½ÁÃÙ³±u‰‹ò‰Ë¿1üÏë§80®÷õ›Þ&@›ºÈ‰*òj´{O'íe±Uv¯ÿÿüøÈ/Ï?ò†Àƒ±¥fb+
+–eÒ‘~æÄÎ$„"ž• ¨«˜@¥>¾–8e#—á¹³ÕkT›; †`úò÷¡3iiÓÿK´à°¥áÎ’$âÊŽî«šeæÿÿûRÄ}€ÉSí0«É„ ê=§¸µË¼»~õtD;VZP›²úzÐtCÖvßà€Í?¡A‹ºí€{»¸N©eÓV†…;aDZHƒ©‡î	¥›YråßýëÝl$¨œŠsÚî$“r$túÓYÑôì³5z*šìÂcž´¨Qê90¦f/ÆVEŠPA—¿ÌPíÊRÎ¤;+KÒ†1gVN  úpHq…IgYÿûÿæéóÛ0.¢{™bgÿêV0©µ¾»«ÊÿûRÄ{€9#Uí4Oj›k=–!
+‚ÅH?ò„bNŒ•R‚“<D;%jáíÉ£| ÁP15´ÓàµúŸ-÷pß@å	£úö_ñÖë²¥Â–\cG:
+ ßÿí[ŸÏÝ~žV‰¢´ º6@HÄÆ¬FÑœ/0$e‡‡D.\ëÇ¨h—•âc1Ò¯V4™(bë¥McH‚ÈRÛŒjzÀ!øgÒú·Qo‡AƒOtÂ`ÐËÅ –ÞLéW9hmÉÿX¹mÌÿûRÄ 
+TÁUì¤©ÁUlyƒî@ 6!x) Äª4oK©DÿB‘u:ÔrL—”yÛHµŠn,¿Cµ¹+èš’Ö£°°vôžx5""—´°z{$Á*Š’-ÔBJr ;æ1âÎhM,š(Ó#t·ï:Î’(lçahõ‚
+q¨l]Œ„¦šìËS
+^í²åË¶SUÈòµ·¹»õ²gå}-³öEQ¿§Y;€ñ•€1ƒ5tdCÄ3“S½1X³ºœ)”U$
+ …ÿûRÄ‰ 
+4s_ÇŒÑ1D&1ƒ%`¢–~$«g™¾d(J@ ì*& Ã %µ #âÏµ	#í88°çº­ÿé @9j#(‰CJfËBçXwœõêb«‰œ£cÔ,Œ´mNó§·A¨àÈtØvyÔhÊÅ’,Æ1(HåKŽ—Zpò^òPªMMÿÿgèI©CÖ(Ì*`fßŠî‹WŽÛ1 "l€‚4:²*½6ŸžFÊÆtûŒ`ºÐ‚qÇ•h2ÆŠ |Ðu‰éE‹ËÿûRÄ•€	q% IÉ:$a´ŒPu/ÿÿûj í(t–ÃB›¶½^hM0°hFV„‚ÈÅƒÈÁ+Â ©»¢‘ešÖ²aµb™¨Ã”U;K4’Ž	§YA”?æÒ»5ÿÿU¶Ô )É"(2Id…#ŽrRÆIßLY—ðARx£@¥B¦pÙ¡GÀ§Ø`@óM¡æP•Y*ç “@ú>îÏ$}ïÑþº  
+ ÞpÉËäÌcÍg¶WÛžyF^;cîkƒ#‘NÿûRÄ¦‚IÀs!°dÁ!ä%ÌŒDaÚ’HtaµŒ÷ò(¹\)O¶ùÅª_ù÷_/ä¶»PÞÞÃ-Ô*Ï'ÿíT®„ë™LP«O¾Q8Õ^Ú½‰™Ê´ÖÂrb4Fâ\ tReXLF`Ž)Ê°J¥(Õ²Jq)ãFõ©2Ï_ÿgÿý¿ýµÕ8`ç1± @úIÚûn4,õ\e,µ‰É§¼@h;AôÄL<üc¸n'ŽÇµ¿J¡Ú=o&üð÷»•J’>p’‡ÿûRÄ¹	dŸÎ``!ŒãÉÔŒHÎídÜÃðÓ{-6„Ío÷[zOèÕCæÈ¡ª¾úšÑ‹¨éIª5ÊÍqýÿóó[kß_ÚB@¹¨÷óÿ2  X$¨9¡µ%Ô}©R‡‡CÜ”#Æ–Ãè½BØ]’­êbÚ7Iwäîm*©Ô±âë)±µŽ¬_=R,d\å‹0RM&…,ˆ7N0‰x¤Uî×»mIÙK+Ûêeª»}ú¾î9í-…û=”ÏØF €  0ÿûRÄÍ	Àï-˜gÁ,ãæ¶0 UœLÌñ>ZZgIk^3ƒb¼P"Ú¶üp;¼È ˆA-fååàÎT8RÿMRÌò‚~Ù—	s¨´Orú€ïWì¥s¤V!L²FvK±™¡“œköì$óURÔÑØv2Ú7Asæe–0ä!)Dš´OGcoX˜·x÷µpùÚÄæ††jEÃ-à×gêŽf1üRÈ§b%Ao<ñßAGŠhržáØ8½(TÞueB  Q_ÏR:wòž«9ÜÿûRÄÞ aÅ€&ˆ ›¢0 -'bŒXåÍÔîÝè	þÝö½6žI@×qSIkÏå7ÎJÎÝl+ä‘V)ËÙeC<ï1Œ\cWÜúC§/ZßM’¥öTíMò=¿iÙÚifŸµóvvñœß¯óâÍfõìÜÉy÷ÙÿS¯=eR$ËÆÄxÙê 4 U€‹ÛÍ‡]+z»ü“3­Ëµ„d—i¹ÝÕ«DáîÎÓv/±iF½ý{B–SPAj­NI-Ö¤3‚¹E'êÜå˜Q³ë “&%ÿûRÄÔ€lD„@ª3`%íåëÚÂ:©ƒª‰KQ%¢qàœ‰X’[ø½Bš©5&e&jZÂçÊ¨¿Kö&>“±ª©31FcUüêÃÿU‚šªê½ã|j±¿ã©(IXo¤‚¢›Ð\‚¡kÿÞï…LAME3.100UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUÿûRÄç€É'#„Uáô/ŸU†UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUÿûRÄã€8?$æÄ«€ó‘UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUID3     #TSSE     Lavf60.16.100           ÿûPÀ                 Info         ï &&&...666>>>EEEMMMMUUU]]]dddlllttt|||ƒƒƒ‹‹‹‹“““›››¢¢¢ªªª²²²ºººÁÁÁÉÉÉÉÑÑÑÙÙÙàààèèèðððøøøÿÿÿ    Lavc60.31            $.      ï3qÆ¥                               ÿûPÄ ˆÔ<ü`ÀA.á…Ç˜ Fn¢¿ž˜xm< a}h»»NìôàÈ(à@ÇƒçÁ€€!û úÞR8ÿ—”/X?Áù?ý’d8>þŒŸâpøJIfÔ&È&€¤T¬ÃÒ&¶@½U¾ãÒVAu—òØ¬N=Ãêb!0‰0Ê¨,šÜ45™cþ}°½ÿ«Ô©ö©JÙürU UcÀ@r¥¸Ur Í„•_Ïûúß‹†<N©2ç°‰§ÅÜCÚÖm™ÿûRÄÐ#L½‚c"™Öˆ¿9‹®ãºj/»­¾NñßáFåþ · ÙÕÄAÁ: 9v°¢ ŒÜ‰,p¼Z¢àžR)a3,ºxMf”i›‰’ <$Qd‘‹`ðH}`Ù «ºÇOz¹xÏÛ¡ìÿLzÚÛl˜!RÏ1JÎ7EÌ% ‡IcÏÓâhD'µ†/±gµ!YOÈž—·*ž×‹sÞ¼d5ëynÇŒ[R,@>(ŠŒ<V†E¬Â³E(ÕJUT%¡´ÿûRÄ& 
+`….àÀPŽb™Ä˜ÀØõR+¦3ê( $pü”¥ÎVý:Š,¹Œ¬Ÿ0bPYÓ‘uXjçn–k#Úž^“’–lý[¥f™<@¨lFÑQE€êŒ6Ñw*²ÖÚù‘dG¥tÛ-EÿÕµB×1MõUc*¤yàÊa0
+Q'1Ð_NÆ1	5
+#!.u«¸i,r"ÊÁé;H0Vé‡Ñ&àÒáÓ2"0«BäçÊ‡Â
+,|J&.º]M›•Ýïÿé¯éUÔ ™V$É\ZÿûRÄ0 
+|wÎàaNb…Ü¤TC-j""RK!lé“¹„”‘¹¥—(»W¨{Ý1KRÕ	¿q{]<¬ÉE6Äô’>,¤…I·`MliæÐ¥×¢èÅ§ÿîþÅ  XŽ•pŒ-ÅLY	b8~R–xûŒ"`È&ÄØÉ|*ÛÙîã ŽÕ{²Ó§®ÇŸg`ÚÑ±AªY2œ	D2“ºõ7£7ÿú3ßâã€%˜E#ùŒ„x/,ŒG[„º‰˜€xG›’ŸÏy;ÿûRÄ: 
+H‡.¼À3#eÌ w°\lòþâp£¡ˆT×%sÃs_ÊäØÀÎB5oÿj{õw_öY—k2´~ÁˆP1Ô…€e©ªäöE8fú¿Ü¢é2^¦.Q[AågÈºËHÐÇ"áQT
+R1çâ†­µ 7ZíŸ×¸õuéú5ôÌ©Fõ&Q*#õy‘1¤ƒáe_t„ÀâÑu œ© f{4.@ˆp,E†EŒÅ’Ù$ÍPÔ.ÿÞÞ‹¯n…zÿûRÄH	$“Î<a0‡#·˜¾žûúÕ`ÎdÈ¤ÄbmF >e,a+ÙYð½¤&èQH `«T…auQz^X‚ÅX¡2—ˆI“çe P“ˆK±ÝeW\ñæ®süÝuPÛè{v¡&a!­µ›-Ã“Õ«?Ô,yƒ¤eËX§V]!>½[5'Òê~$‰Ž–§w|E ñA!¶ˆ‹0(h•ÊØ‚¹nc¾ìZõÑO»éÓ8ùäUŒRt'  %‰xÒ PzVÿûRÄ[ƒ	ì}-¤dAF¢ƒádÁ×lÑ=vhó	@Ña­ü ‡¦ÎáÁšg™¸ÿA,\Ò2åÖ0ˆ P>(”ªN*•h1ŽEbªÿ½_ORA”„&Ÿ4iÜÎesˆÈ‡â x†¡ÅÐòJ]7-Û°êñ8p`x£OÏ=ŠÁH0Å-Üä þª”k¾÷}F_ÚPÎ)8³îw¤Ï’ËßÙäz¬>Š
+“Xú}lZ_R'1ý8]¹CK7Ø\} ~v¯ÇÃÀ0 ÿûRÄi 
+ˆ£gÁÅ˜ãb¸€  !äÙÌá‹nð‹i^ŠbÀÖOq‰:†z×Œ	Ø½fÀ0ãÜ.!{IZCœÈ”-Áˆçë’ˆ¦·ÀBà7	‡èdÖæfˆŸè-3è&˜–‘¼y‰˜ÂÍôÒAq|š<Æ8æ( 0ÿ½úÔI–’b~næiÿÿÿþ¥.hÈ:‡ÐA‹ÿÿÿþK  Âš_Kt÷%Â}à*Hr<òÑJ%qQ<%,!0Äá26UK·Š€qÿûRÄd U™I¹¦€<'ë—° ¤d´†ä™F{lÎ2fmFz¾tf%2ˆŒ,2xyq„aKY„´ñõË‹tÈ€ª	¸…A8ó0lÁ"¬£8ÃVÊ'B•Rl#‡edær($²«1RŒ!ñ%igÎ8°†{HRO›R   #’…Iw%ê;HÎ™t¬¿´ŽÐ0ÐksŠ»D „ü³	U~‘å"{d|óIXäRó€ÉX‰a™8•E*¼’ê¡T1”Ê"Hh
+ÀX¨ˆ’Á êVÿûRÄ- |Íc­mAð,©å¦
+81GjºTÄY*8´ŒKúP   œšÂC‚EaO¤<²‹íF÷¿M}o»ü‚°—J¨)è •„âÓ¯*“¦žšI£ÄÁ^z5yl¦áË(zz»IÇ£1[m{m×;6õr÷æ‘µjNBØbÇÜävV0&QŒæš¥ïË¥JÉÿó:”¿ú±œÂ‰ÿ•ß   ;	øTLÒàJÚÙƒ†«å .Bª  œP¸…‚²æPÓ,òn±GVœ«ÿûRÄ ßPí¤rÔ–ë©““È?ÜÛØI3DBz^Á¾1©$@ƒÕoö?ª_ÿDcÑ`4Å-YÒ'çE‘ÚÓSnWÿ4¾©ÂŸB½¶$ "D¹4ýŒ1xx§3¥`È¾€ ShôbÆÜ¨v}z)6úZïÂóÍÙt‚@ìxãW‹á˜†œþL:0ï§ÓúÈ=:-‡Æ4d;¾è¡x¥]<~þ§¿ïåð0ÿóß:Löù¿ÛvÌ¯Ö·Ï}Ç,%R%â%;l—ÿûRÄ les¬0gq‚šmñ‰’ˆÁÛÍŽÏ‹‘Ob"@âh âþF>Zj"¶?gÂ ÙQ}•¹»ÖIkH"ãqÁt0—eZ»YœáÙ¹QÁˆÙ8:q$£'crä±>´"K£ªæìÇªX€„á|4r^›Érp;œ(ñ0jyg¸‚h¨Xšê†òênœç<’á¹ÞZÎBõtG6Æ¢Úz¿¾+I‡ñÀd´H|”áu‚B«}©‰$‚'4jM#!ÎÿûRÄ øÇy¬0jñvnhô&¬óéåãÅq˜SŠÔƒîBæ-ˆTúñ¢‹@É’fXÁØÌ³'äá^“Èþw•Ž’1!QYê*:b†SÛ[¼ÄJpÐ>$9YæýÇ!ê@Råm7pl—ã|½F1ìPÕ‚r­©’‰:5¥š`+	¯PÕÄõz¦Jdód[ågØ·ÿò”Í¡ÕŽiåwG1”D
+µÁ;ä¿ÿ³ô4óÎ“I@`N8±Ãjš`<É£-Å‚bÿûRÄ 
+HÕsG¤ï1_-n´ô•7ADeqrâª=×'Ó[#ƒ’&%	9|[~[‰eœ¥[’—,Û¨±=ÿhò„me÷³&ÎuN1Ç£ìÿÙÿÿzîð`kk,Êéi‰]’ƒT5R“¿F™¤p\h™è…Ïb"H±Ìä±l“5‰§çsAÊbÍ¾©û;EIý~¯S2â2?ÿ£ÿfÿöÿUúúþŸÐY1„þÁ7ù,[F %ƒPh(Dä±®ÌuyìsÓ¸ÄzÿûRÄ 
+DÕeGŒ²ñ>m´ó
+&Øå]Ÿ:zãöËäw¡#UÈŠ=w|ŒKGÿÿÞýzî›9E§u	0þ†	ÀmkD·ªÓ9®÷t2âd§u³ 'âî”3*‰Ñ’P!K“—@V6/©•oC%¸æÅvÝêLÔ6&á„#KÏ÷«}ÿÿ¯ 3¡\]–4W)B˜üÒÅæ);ÛÙû“EAÈH-”ki°LçàI6\Y8qâ@°OƒÔªÉ681Õ-¤_ku2:ÈBET1ÄŠ$ÂÜh°øyÿûRÄ 
+DÕe¬0i1FŠì´ÃŽÿó*ÇÅcËQ,Çaƒ`&0i³Ò%¯ëúŸ½U…›(”‚R4à Mp1 31>ÂQyÝpL‰
+µ Iò™ì:°`ñ£§ ïñÀE¨ëY'ŒÀ	Ñ-·w8§Ç³í{ñ±÷-  rƒ‰y’`ì!¯«ÔfÙ"8bEH?Îôšê
+s6¦’ÇQZÉ“™°HéO>ËØëÇb»rh©Öù»‘™ë
+7õDjý/»ÿûRÄ'
+P›ML¼ÃÁ‘(êõ„Œ)Ö)‘þ±"` Šwƒ]X$FË}
+ÅDª‘(B ëÀ©FP ‹ûsl1Â¿8ïQD@n;×®ôëù9¤^»z•ÜôÉÝÞ»3øˆ]24MÄPàlZ‡PâÂîô‡q`jí‡B¦E¥   
+€^ù¢ë3tòë|âÍ!Ó"àê.Áæ¤M2x‘uô‚ÕÖmåRU·2, µ¤GbS2AH"ƒM³SøIúfŸNúùºj2UÿûRÄ)€ŒÕ9W)¤kÁ;
+ì¼óxërJ=Ã¡1I˜{˜,b†N_H<;2˜ \(†„°JFˆ„Nx9Ht¬ñâŸ“£‹ ˜kLƒcÈ:—!ô¥Ý—ë”hö,â|NæÂ•`D.<(Ã‚ë/>­jmÜ‡t  …E
+òÆ^MÃÕVˆ ˜)ÁŒÉh/æø«•VVV¸:]“ºÏ÷žµïjoR4×Úö¾ò;Oíÿdèú2Ñ§@ðÙW©%%[Õ’Ææ@hÿûRÄ,€Š5kç˜IA>¥­9–pÔ‹6x’@S%Ÿã1À›O´î6€ê-”–F-š%faN¨†#»1\ëú4ŒˆÅíÙ–½+o÷ÿ“¯ìªÿkZÔ£§iª3r¤~ªLÈweA*ô¦Òàu0&KBEœE™¦€Òº¯Lx=ÍÃSAç¯•…=§JÎ1  ’Í¨Z+Ýç½¯Ë¼XÒ†\€!èeIºbí´×ÜË»)%¨¡#m‘´øÑ_2Í*úµ9©Ôé66EkjÿûRÄ: 
+$smÇ¤gAOŽmý‡Œ8CvÄÝh„ýú‡aðC…’¹ÙÛ ¨dø/Pø´Ñ×¬ÿ³ßh»IT“WŽ¨ˆT1 „@§Gª ¶ÁøprQ9Hl~ëŒýO(àÜÍ®D––”ª¤ªÅ8!BÚEþœ¹76ˆbrbG¸}t‹¹iÜ¡cÂ‚Àv$HÑBºÆ¶ÓR±ˆ 
+€‰n™j‰ƒD¡@l`´D¤p.•"ÆRSpÂ
+©™Ôå3eb¹ÕÙËQ,‡ÒžÏL­ïTÿûRÄE€
+D£kÇ°cK$¬ù”ˆy×O§U7WÑíW×ëëa)´@‚9ÒmÖç·~ÊxdCmAÍÒÁ¹ð”LÑø<Zlú³sû¼ž‹¸vDEX1'ªï‘¥>kv™ÖÔ¹­@HË» á´âBÄPKÉÙúNf•E^‘ hÅÌr›èÄi H Of|´!0âQÍ†GRYÉ‘RÐR$6¯ÞÚÁCEt#œºÒ–Q}%™ÿô®öïÿ×êêµt äúYÎÿûRÄQ 	Èqmì0cJ¤®8ñ–#Ë§v2$T‘Büãré40¶(ö%Z´ÿmk`k1BÈ88ù1S#™ÑáieÐÍœÎµFþÙ’é$Ï*¾¦}?Ös¯ýßÿöÌôµD€ÄDKïOØ–ý‰†A$Vˆ qLy˜.j¥ÚŠ
+Ã‹¹û›,ÝR‡LÙI¡XÔêå	Â.42'1`'Ò¨)tª/:ï[Ç“:	žy­eU¯Ë¨…2"mçEaÈø$`!ÆŽ'"!™ÙÒÿûRÄ^€
+1#oçŒOA?m<ñ™è·=
+Œ,DjejïóÕ]	„x¼4ÿ³ý]JùÝ	}ûNäÿÔP%û¿ÿ‰§ÔìuðÇŸÆ#~åØÐ €¥Vc«žCõ¦FH,ÒMtÒ$sB^‘M9i
+7NÚtA2bÿ´ÿ¼·éåÝÐ¼å¼¾Iù_Õ{3:e;ÿ—2ò#Ug±ã	2Ó|æãÕž»—‡AThÃ¥^^‚Ð2¸$³…¡¤²d[$Ùçž5‰JLØ¼Æv5¦î]£“ÿûRÄk€
+hwkç°c‰M$¬øôZQÎ©d¥ÛÔQ#ÕêµÛ·¢
+(Pâ¤Û%ú ye‡…TB!V¤C”È'b²$À>…V h2'¬icäŠû_t*Œ•Ÿ^Q:¯K™(¬Ó©Ù™;¶îéï¼ùýžï·eåjÓ(á¼Ôn*l©yeRh6Â“Ä2)˜ødò¡ôãK’6uu®ctÚ/}/y²¹Ák-HÓóïsnŠ¯ÑhÔÚê½o5¬“/ÿN¨ê‹–iìÿûRÄv 	ðqkç°aÁF¤m¸ôˆëÕ.4e™vT2!V•€ÓT‡:ÔVæÕ•”9NÅUÊ[MÍ÷Ó‹v§x¡VÂ)™DÈ3*>!¯÷² "Hÿ%ûšÛXÞ-{yM²«‘ÖŠ²aŸUÃLÚ9j®ÚŒxd8m&8ÐH¯|IdÒ0Ð>µb©T½—ÖŸ2ËÝZ~Dlr›´¨Â”Ë…›Î*¡aJ\·TÒ%š(z˜·Ê<DÆD3Ñ(tR@ €1Ãôè%tíÖ4ÿûRÄƒ 	Ñ)gæQIC%-8ðŠ{ZL¹aÂø˜+œJ³w¿;~Fµ³œ«8druŒg+·ô”‡ÅÉ÷þ%·A])'Â9(5¢¿¿ÿWÞñj
+[P€€sWVžÃè\MT\äA1[…Q›éŒšzË­m¯Lõ­6žÿØE­M¤J"*'ÿ„!åóM}EˆšuÍ
+hQ¾kmò˜3¨¸Å2E´ÉV¨b°²ã_ËUfÅ/H˜B%ªèZŒo=SÏDò¸„®¥sÿpÿûRÄ‘ 
+8sgì0cÁJ©xÃ
+!ßª×Ëk<7ß0Þß4ÌÚ£,ZÃ3Ó]Eÿ?ÞÑk_Ã*l‚‘( DAaõ{frâgÄ«£ŒÅ-Î¼= ³ª2™;e)s£=-8Æì+H·rÕ¦I}fI J=`VÓË=4#XÕWzª”2ÑM4 £(¬ŠH+zBƒW¨[­5a5SBE U8h­"¿Ò8Zs‡Ád©£aý G×\íÍCUt,ä!÷ºõV„ Ú€ÅVÿûRÄœ€
+A)3†ZÁQ¥b€ô¡xÈÚ·   rtˆ€d’Ó’ÙJ®ÝX³„%€ŠµH<»#ùÍŽýêLùs'´%ÉÓŠ€¥«KYPÄPÀ‚ÒN@ìj®¸!õomš÷ŸãË{(Øû~­ŸîÝWü Åø«4é8ÆéUEÜš1ó¶D©>£Œ%Â¤¶d­¶=ÎRWYyßÈ_]ðrÌˆ›•Øz+erg3Ñ¨¬œëlr!õ€Ë}gÓ¥Â-¨3\¤8k?"žFÃã™Eƒ	EÆÍ-hpÿûRÄ§„)G„À	`ÈÐ”âô$ËC>jicîÄu¥ìƒ¶Íù¬îi2‘ößu­”;Me´ùçu;o÷´Ån&\zÔŠ8V½nztÃQØ×½J®ØªÝp‹Ðçt& 0«€
+'=h…ŸÞ+bÛ @ÏXèöc€¡¾‚˜¡Ë›åÙ¿õe{QÑP¤µK3Õ½¹œ™:Ú,Ù!S#ƒ€Ðåˆh-¶=%E[’=Q$Ôi0BF8	¹ªq!§òEN8ÿûRÄÁ '	¤á °â´pˆ(”'€` Ž	yª§ë<-DE	 ´iãeÙÚò¤â­Pj«·ÓLÁ0Ñ¦¤¥wÿþ‚iˆÿDN¨‰CUÕWnÿût¢'mº¯ÿÿÿÿúvˆœ5QU-LAME3.100UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUÿûRÄèÌ(þ¤pÁ* TÕ:UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUÿûRÄï 
+°í$˜G¬ZÀô™)UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU
