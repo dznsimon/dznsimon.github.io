@@ -1,0 +1,628 @@
+// The screens of the Hebrew reading section. ui holds the shared pieces of app.js.
+// Nothing here checks the child's voice: the child reads aloud, hears the recording, and then hears Tuki read the same thing.
+import * as L from './learn.js';
+import * as S from './speech.js';
+import { sayHe, silence, CUT } from './sound.js';
+import { HE } from '../data/he.js';
+import { HE_GROUPS, HE_LETTERS, HE_WORD, HE_WORD_SETS, HE_VOWELS, HE_SOUNDS, HE_STORIES, edge, sylKey } from '../data/hebrew.js';
+
+export function hebrewSection(ui) {
+  const { h, show, bar, userBar, picture, scene, roundBtn, makePerch, micButton, still, sleep, run, finish, save, home, heading, choice, shake, img } = ui;
+  const user = () => ui.user(), store = () => user().he;
+  let part = 'letters';
+
+  // ---- the menu ----
+  const PARTS = [['letters', 'אותיות'], ['sounds', 'צלילים'], ['syllables', 'צירופים'], ['words', 'מילים'], ['stories', 'סיפורים']];
+  function menu() {
+    const known = ids => ids.filter(id => store()[id]).length, due = ids => ids.some(id => store()[id] && L.isDue(store()[id]));
+    const tile = (what, face, name, ids, noun) => h('button.tile', { 'data-he': Object.values(what)[0], onclick: () => run(() => round(what)) }, face, name,
+      h('div.meter', {}, h('i', { style: `width:${100 * known(ids) / ids.length}%` })), h('small', {}, due(ids) ? 'הגיע הזמן לחזור' : `${known(ids)} מתוך ${ids.length} ${noun}`));
+    const face = text => h('div.abc.nikud', {}, text);
+    const tiles = {
+      letters: () => HE_GROUPS.map(g => tile({ letters: g.id }, face(g.letters.join(' ')), null, g.letters.map(l => `l:${l}`), 'אותיות')),
+      sounds: () => HE_SOUNDS.map(s => tile({ sounds: s.id }, h('div.abc', {}, marked(s.example, s.last)), h('span.nikud-name', {}, s.he), s.words.map(w => `${s.key}:${w}`), 'מילים')),
+      syllables: () => HE_VOWELS.map(v => tile({ vowel: v.id }, face(v.examples.join(' ')), h('span.nikud-name', {}, v.name), L.syllableIds(v.id), 'צירופים')),
+      words: () => HE_WORD_SETS.map(s => tile({ words: s.id }, face(HE_WORD[s.words[0]].text), h('span.nikud-name', {}, s.he), s.words.map(w => `w:${w}`), 'מילים')),
+      stories: () => Object.entries(HE_STORIES).map(([id, s]) => h('button.tile.story', { 'data-he': id, onclick: () => run(() => story(id)) }, scene({ bg: s.pages[0][1], items: s.pages[0][2] }), h('span.nikud', {}, s.title),
+        h('small', {}, store()[`r:${id}`] ? h('span.stars-line', {}, img('star'), 'קראתם כבר') : 'סיפור חדש'))),
+    }[part]();
+    show(userBar(['חזרה', home]), h('main.top', {}, heading('hb_menu'), choice('מה קוראים', PARTS, part, p => { part = p; }, menu), h('div.tiles' + (part === 'stories' ? '' : '.wide'), {}, tiles)));
+  }
+
+  // ---- shared parts ----
+  const ask = (key, again, say = () => sayHe(key)) => h('div.ask', {}, h('h1', {}, HE[key]), roundBtn('speaker', 'השמעת ההוראה', say), again && h('button.btn.small', { onclick: again }, 'לשמוע שוב'));
+  let within = null;   // while this is a part of "today with Tuki": { before, all, leave }
+  const frame = (i, n) => {
+    const body = h('main'), perch = makePerch(), t = show(bar(h('div.progress', {}, h('i', { style: `width:${within ? 100 * (within.before + i) / within.all : 100 * i / n}%` })), roundBtn('close', 'יציאה', within?.leave ?? menu)), h('div.stage', {}, body, perch.el));
+    return { t, body, perch };
+  };
+  const remember = (id, found) => { L.remember(store(), id, found); L.log(user(), { he: 1 }); save(); };
+  const tip = (env, text, good) => { env.perch.tip.textContent = text; env.perch.bubble.classList.toggle('good', !!good); };
+
+  // The child reads aloud and hears it back, and then Tuki reads the same thing. Resolves whether the child read it:
+  // a skip, or silence, is not a success and is not remembered as one.
+  async function aloud(env, key) {
+    const { t, perch } = env, model = async () => { perch.tuki.classList.add('talk'); await sayHe(key); perch.tuki.classList.remove('talk'); still(t); };
+    let did = true;
+    if (env.mic) {
+      const listen = micButton({ ...env, body: env.body }); let rec = null;
+      if (!ui.state().settings.auto) tip(env, HE.tap_mic);
+      for (let quiet = 0; !rec && quiet < 3; quiet++) { rec = await listen(); still(t); if (!rec && quiet < 2) { tip(env, HE.not_heard); await sayHe('not_heard'); still(t); tip(env, HE.tap_mic); } }
+      env.body.querySelector('.say')?.remove();
+      did = !!rec && rec !== 'skip';
+      if (did) { tip(env, HE.yours); await S.playBack(rec); still(t); await sleep(250); still(t); }
+    } else {
+      const read = h('button.btn.go', {}, 'קראתי!'); env.body.append(read); await new Promise(r => { read.onclick = r; }); still(t); read.remove();
+    }
+    tip(env, HE.hb_model, true); await model(); await sleep(700); still(t); tip(env, ''); return did;
+  }
+
+  // Choosing one card. Resolves whether the first tap was right.
+  async function choose(env, options, right, face, { hear = null, onWrong = null, cls = '' } = {}) {
+    const cards = h(`div.cards${options.length === 3 ? '.three' : ''}`); let clean = true, over = false; env.body.append(cards);
+    await new Promise(done => cards.append(...options.map(o => h(`button.pick${cls}`, { 'data-right': String(o === right), onclick: async e => {
+      const b = e.currentTarget; if (over || b.classList.contains('no')) return; env.touched = true;
+      if (o === right) { over = true; b.classList.add('right'); done(); return; }
+      clean = false; b.classList.add('no'); if (onWrong) await onWrong(o); else await sayHe('wrong'); if (!over) { await silence(); hear?.(); }
+    } }, face(o)))));
+    still(env.t); for (const c of cards.children) if (!c.classList.contains('right')) c.classList.add('no');
+    return clean;
+  }
+  async function opening(env, key, hear) { if (env.first) { await sayHe(key); still(env.t); } if (!env.touched) hear?.(); }
+  // A written word with its first or last letter in another colour, or with a gap in its place.
+  function marked(id, last, gap = false) {
+    const { part, rest } = edge(id, last), end = h(gap ? 'span.gap-letter' : 'mark', {}, gap ? '?' : part);
+    return h('span.nikud.edges', {}, last ? [rest, end] : [end, rest]);
+  }
+  const letterFace = l => h('span.nikud', {}, l);
+  // The name of a letter is said whenever it doesn't give the answer away: for a wrong letter that was tapped, and after the right one.
+  const nameOf = l => sayHe(`hl_${HE_LETTERS[l].id}`);
+  async function answer(env, letter) { await nameOf(letter); still(env.t); await sleep(300); still(env.t); }
+
+  // ---- steps ----
+  const steps = {
+    async letter(env, { letter }) {
+      const x = HE_LETTERS[letter], word = HE_WORD[x.words[0]];
+      env.body.append(ask('hb_letter', null, async () => { if (await sayHe('hb_letter') !== CUT) nameOf(letter); }), h('div.letter-card', {}, h('button.say-letter', { 'aria-label': 'השמעת שם האות', onclick: () => nameOf(letter) }, h('div.big-letter.nikud', {}, letter), h('div.letter-name.nikud', {}, x.name)), h('div.board', {}, picture(word.img), h('div.tale.nikud', {}, word.text))));
+      if (env.first) { await sayHe('hb_letter'); still(env.t); }
+      await sayHe(`hl_${x.id}`); still(env.t); await sleep(300); still(env.t); await sayHe(`hw_${word.id}`); still(env.t);
+      await aloud(env, `hl_${x.id}`);      // saying it after Tuki doesn't show that the letter is known: finding it does
+    },
+    async find(env, { letter, options, again }) {
+      const hear = () => nameOf(letter); env.body.append(ask('lt_find', hear)); opening(env, 'lt_find', hear);
+      const clean = await choose(env, options, letter, letterFace, { hear, cls: '.letter', onWrong: nameOf }); if (!again) remember(`l:${letter}`, clean); await hear(); await sleep(500); still(env.t); return clean;
+    },
+    async first(env, { letter, word, options }) {
+      const w = HE_WORD[word], hear = () => sayHe(`hw_${word}`); env.body.append(ask('lt_first', hear), h('div.row.mid', {}, picture(w.img))); opening(env, 'lt_first', hear);
+      const clean = await choose(env, options, letter, letterFace, { hear, cls: '.letter', onWrong: nameOf }); remember(`l:${letter}`, clean);
+      env.body.querySelector('.mid').append(h('div.tale.nikud', {}, w.text)); await answer(env, letter); await hear(); await sleep(600); still(env.t); return clean;
+    },
+    // Matches the final letters to their usual form.
+    async finals(env, { letters }) {
+      const top = h('div.cards'), low = h('div.cards'); let sel = null, left = letters.length; env.body.append(ask('hb_final'), top, low); if (env.first) sayHe('hb_final');
+      await new Promise(done => {
+        top.append(...L.shuffle(letters).map(l => h('button.pick.letter', { 'data-big': l, onclick: e => { const b = e.currentTarget; if (b.disabled) return; sel = { l, b }; for (const c of top.children) c.classList.toggle('sel', c === b); sayHe(`hl_${HE_LETTERS[HE_LETTERS[l].regular].id}`); } }, HE_LETTERS[l].regular)));
+        low.append(...L.shuffle(letters).map(l => h('button.pick.letter', { 'data-small': l, onclick: e => {
+          const b = e.currentTarget; if (!sel || b.disabled) return; if (sel.l !== l) { shake(b); return; }
+          for (const x of [b, sel.b]) { x.disabled = true; x.classList.remove('sel'); x.classList.add('right'); } sel = null; sayHe(`hl_${HE_LETTERS[l].id}`); if (!--left) done();
+        } }, l)));
+      });
+      await sleep(1400); still(env.t);
+    },
+    async vowel(env, { vowel }) {
+      const v = HE_VOWELS.find(x => x.id === vowel), cards = h('div.cards'), some = L.syllableIds(vowel).slice(0, 4).map(id => id.slice(2)); let left = new Set(some);
+      env.body.append(ask('hb_vowel'), h('div.tale.nikud', {}, v.name), cards);
+      const all = new Promise(done => cards.append(...some.map(s => h('button.pick.letter.nikud', { 'data-right': 'true', onclick: async e => { e.currentTarget.classList.add('right'); left.delete(s); await sayHe(sylKey(s)); if (!left.size) done(); } }, s))));
+      if (env.first) sayHe('hb_vowel'); await all; await sleep(500); still(env.t);
+    },
+    async syllable(env, { syllable, options }) {
+      const hear = () => sayHe(sylKey(syllable)); env.body.append(ask('hb_syl', hear)); opening(env, 'hb_syl', hear);
+      const clean = await choose(env, options, syllable, letterFace, { hear, cls: '.letter', onWrong: o => sayHe(sylKey(o)) }); remember(`s:${syllable}`, clean); await hear(); await sleep(500); still(env.t); return clean;
+    },
+    async readSyllable(env, { syllable }) {
+      env.body.append(ask('hb_sylread'), h('div.print.nikud', {}, syllable)); if (env.first) { await sayHe('hb_sylread'); still(env.t); }
+      if (await aloud(env, sylKey(syllable)) && !store()[`s:${syllable}`]) remember(`s:${syllable}`, true);
+    },
+    async starts(env, { syllable, word, options }) {
+      env.body.append(ask('hb_starts'), h('div.print.nikud', {}, syllable)); opening(env, 'hb_starts');
+      const clean = await choose(env, options, word, w => picture(HE_WORD[w].img), { onWrong: w => sayHe(`hw_${w}`) });
+      env.body.append(h('div.tale.nikud', {}, HE_WORD[word].text)); await sayHe(`hw_${word}`); await sleep(600); still(env.t); return clean;
+    },
+    async read(env, { word }) {
+      const w = HE_WORD[word], pic = h('div.row.mid', { style: 'visibility:hidden' }, picture(w.img));
+      env.body.append(ask('rd_word'), h('div.print.nikud', {}, w.text), pic); if (env.first) { await sayHe('rd_word'); still(env.t); }
+      const show = env.perch.tip; const did = await aloud(env, `hw_${word}`); show.textContent = ''; pic.style.visibility = ''; if (did) remember(`w:${word}`, true); await sleep(1100); still(env.t);
+    },
+    async pick(env, { word, options }) {
+      env.body.append(ask('rd_pick'), h('div.print.nikud', {}, HE_WORD[word].text)); opening(env, 'rd_pick');
+      const clean = await choose(env, options, word, w => picture(HE_WORD[w].img), { onWrong: w => sayHe(`hw_${w}`) }); remember(`w:${word}`, clean); await sayHe(`hw_${word}`); await sleep(500); still(env.t); return clean;
+    },
+    async which(env, { word, options }) {
+      env.body.append(ask('hb_which'), h('div.row.mid', {}, picture(HE_WORD[word].img))); opening(env, 'hb_which');
+      const clean = await choose(env, options, word, w => h('span.nikud', {}, HE_WORD[w].text), { cls: '.he-word', onWrong: w => sayHe(`hw_${w}`) }); remember(`w:${word}`, clean); await sayHe(`hw_${word}`); await sleep(500); still(env.t); return clean;
+    },
+    async build(env, { word }) {
+      const w = HE_WORD[word], slots = w.parts.map(() => h('span.slot.nikud')), tiles = h('div.row'), hear = () => sayHe(`hw_${word}`); let at = 0, misses = 0, helped = false;
+      env.body.append(ask('hb_build', hear), h('div.row.mid', {}, picture(w.img)), h('div.row.slots', {}, slots), tiles); opening(env, 'hb_build', hear);
+      let order = L.shuffle(w.parts); while (order.join() === w.parts.join() && new Set(order).size > 1) order = L.shuffle(w.parts);
+      await new Promise(done => tiles.append(...order.map(p => h('button.pick.letter.tile-letter.nikud', { 'data-tile': p, onclick: e => {
+        const b = e.currentTarget; if (b.disabled || at >= slots.length) return;
+        if (p !== w.parts[at]) { shake(b); if (++misses >= 2) { helped = true; for (const c of tiles.children) c.classList.toggle('sel', !c.disabled && c.dataset.tile === w.parts[at]); } return; }
+        b.disabled = true; for (const c of tiles.children) c.classList.remove('sel'); slots[at].textContent = p; slots[at++].classList.add('full'); misses = 0; if (at === slots.length) done();
+      } }, p))));
+      await sleep(400); still(env.t); tiles.remove(); if (await aloud(env, `hw_${word}`) || !helped) remember(`w:${word}`, true);   // building it without help shows that the word was read
+    },
+    // By ear only: which word opens or closes with the same sound. Every picture is named, so nobody has to guess what it shows.
+    async same(env, { word, mate, last, key, options }) {
+      const ask1 = last ? 'hb_close_same' : 'hb_open_same';
+      const hear = async () => {
+        if (await sayHe(`hw_${word}`) === CUT) return; await sleep(450);
+        for (const [i, o] of options.entries()) { if (env.touched) return; const card = env.body.querySelector('.cards')?.children[i]; card?.classList.add('sel'); const cut = await sayHe(`hw_${o}`); card?.classList.remove('sel'); if (cut === CUT) return; await sleep(250); }
+      };
+      env.body.append(ask(ask1, () => { env.touched = false; hear(); }), h('div.row.mid', {}, picture(HE_WORD[word].img))); opening(env, ask1, hear);
+      const clean = await choose(env, options, mate, w => picture(HE_WORD[w].img), { onWrong: w => sayHe(`hw_${w}`) }); remember(`${key}:${word}`, clean);
+      env.body.querySelector('.mid').append(h('div.tale', {}, marked(word, last)), h('div.tale', {}, marked(mate, last)));
+      await sayHe(`hw_${word}`); still(env.t); await sleep(250); still(env.t); await sayHe(`hw_${mate}`); await sleep(900); still(env.t); return clean;
+    },
+    async edge(env, { word, last, key, options }) {
+      const w = HE_WORD[word], hear = () => sayHe(`hw_${word}`), what = last ? 'hb_close' : 'lt_first'; env.body.append(ask(what, hear), h('div.row.mid', {}, picture(w.img))); opening(env, what, hear);
+      const clean = await choose(env, options, edge(word, last).letter, letterFace, { hear, cls: '.letter', onWrong: nameOf }); remember(`${key}:${word}`, clean);
+      env.body.querySelector('.mid').append(h('div.tale', {}, marked(word, last))); await answer(env, edge(word, last).letter); await hear(); await sleep(900); still(env.t); return clean;
+    },
+    async missing(env, { word, last, key, options }) {
+      const w = HE_WORD[word], hear = () => sayHe(`hw_${word}`), what = last ? 'hb_close_fill' : 'hb_open_fill', text = h('div.tale.fill', {}, marked(word, last, true));
+      env.body.append(ask(what, hear), h('div.row.mid', {}, picture(w.img), text)); opening(env, what, hear);
+      const clean = await choose(env, options, edge(word, last).letter, letterFace, { hear, cls: '.letter', onWrong: nameOf }); remember(`${key}:${word}`, clean);
+      text.replaceChildren(marked(word, last)); env.body.querySelector('.cards')?.remove(); await answer(env, edge(word, last).letter); await aloud(env, `hw_${word}`); return clean;
+    },
+  };
+
+  // what: { sounds }, { letters: group }, { vowel } or { words: set }.
+  async function round(what) {
+    const from = show(h('main')), mic = await S.micReady(); still(from);
+    const plan = L.hebrewRound(store(), what, mic), { right, total } = await play(plan, mic);
+    finish(L.starsFor(right, total), () => run(() => round(what)), menu, metLine(plan));
+  }
+  const metLine = plan => h('p.nikud', {}, [...new Set(plan.map(s => s.word ? HE_WORD[s.word].text : s.syllable ?? s.letter).filter(Boolean))].join('   '));
+  async function play(plan, mic, day = null) {
+    let right = 0, total = 0; within = day; plan = [...plan]; const missed = new Set(); let far = 0;
+    for (const [i, s] of plan.entries()) {
+      far = Math.max(far, i / plan.length);        // the bar doesn't go back when letters are added
+      const env = { ...(day ? frame(i, plan.length) : frame(far, 1)), mic, first: i === plan.findIndex(x => x.kind === s.kind), touched: false }, r = await steps[s.kind](env, s); still(env.t);
+      if (typeof r === 'boolean') { if (!s.again) total++; if (r && !s.again) right++; if (!r && s.letter && !day) missed.add(s.letter); }
+      // Letters that were missed come back once at the end. The stars and the memory keep the first answer.
+      if (i === plan.length - 1 && !s.again) for (const c of plan.filter(x => x.check && missed.has(x.letter))) plan.push({ ...c, options: L.shuffle(c.options), again: true });
+    }
+    return { right, total };
+  }
+
+  // The child reads each page, and then Tuki reads it. One question at the end checks understanding.
+  async function story(id) {
+    const s = HE_STORIES[id], from = show(h('main')), mic = await S.micReady(); still(from);
+    const n = s.pages.length + 1; let read = 0; within = null;
+    for (const [i, [text, bg, items]] of s.pages.entries()) {
+      const env = { ...frame(i, n), mic }; env.body.classList.add('reading');
+      env.body.append(scene({ bg, items }), h('p.tale.nikud.he-page', {}, text)); if (i === 0) { await sayHe('hb_page'); still(env.t); }
+      if (await aloud(env, `hr_${id}_${i + 1}`)) read++;
+      const next = h('button.btn.go', {}, 'הלאה'); env.body.append(h('div.row', {}, roundBtn('speaker', 'השמעת העמוד', () => sayHe(`hr_${id}_${i + 1}`)), next)); await new Promise(r => { next.onclick = r; }); still(env.t);
+    }
+    const env = { ...frame(n - 1, n), mic }, [q, right, wrong] = s.question, hear = () => sayHe(`hr_${id}_q`);
+    env.body.append(h('div.ask', {}, h('h1.nikud', {}, q), roundBtn('speaker', 'השמעת השאלה', hear))); hear();
+    const clean = await choose(env, L.shuffle([right, ...wrong]), right, w => picture(HE_WORD[w].img), { hear, onWrong: w => sayHe(`hw_${w}`) });
+    await sayHe(`hw_${right}`); await sleep(500); still(env.t);
+    if (read) remember(`r:${id}`, true); finish(clean ? 3 : 2, () => run(() => story(id)), menu, h('p.nikud', {}, s.title));
+  }
+  return { menu, play, metLine };
+}
+// What the app remembers about a child, and how that picks the next round. No screen code here.
+import { WORD, TOPIC, TOPICS, TOPICS_2 } from '../data/words.js';
+import { GROUPS, LETTERS, BUILD, CLOSE_LETTERS } from '../data/letters.js';
+import { SHORT, SENTENCES, TALKS, sentenceId } from '../data/reading.js';
+import { HE_GROUPS, HE_LETTERS, HE_WORD, HE_WORD_SETS, HE_VOWELS, HE_CLOSE, HE_SOUNDS, HE_ALIKE, edge, syllables, soundOf } from '../data/hebrew.js';
+import { STORIES } from '../data/stories.js';
+import { LESSONS } from '../data/lessons.js';
+import { WRITTEN, TYPES, numberSeries, shapeSeries } from '../data/gifted.js';
+
+export const DAY = 86400000;
+const WAIT = [0, 1, 3, 7, 21];            // days until a word comes back, by step
+export const KNOWN = 3;                   // from this step on, a word counts as recognised
+const RECALLS = 2;                        // and as known after it was named from memory on this many days
+const startOfDay = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return +d; };
+const shuffle = (xs, r = Math.random) => { const a = [...xs]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+export { shuffle };
+
+// The layout of the progress file. When it has to change, raise VERSION and add a step that turns the old layout into
+// the new one, for example 1: s => ({ ...s, version: 2, ... }). Never remove a step: a family may skip several updates.
+// New fields with a default need no step, because readState fills them in and keeps fields it doesn't know.
+// Word ids and question ids must stay the same between versions, because progress is stored under them.
+export const VERSION = 1;
+const STEPS = {};
+export class NewerFile extends Error {}
+export function migrate(s, steps = STEPS, target = VERSION) {
+  if (!s || !Number.isInteger(s.version) || s.version < 1 || !Array.isArray(s.users)) throw new Error('not a progress file');
+  if (s.version > target) throw new NewerFile('saved by a newer version of the app');
+  while (s.version < target) {
+    const next = steps[s.version](structuredClone(s));
+    if (next.version !== s.version + 1 || next.users?.length !== s.users.length) throw new Error(`progress step ${s.version} failed`);
+    s = next;
+  }
+  return s;
+}
+export const emptyState = () => ({ version: VERSION, settings: { check: true, engine: 'vosk', auto: false, testMinutes: 14 }, users: [] });
+export const newUser = (name, avatar, now = Date.now()) => ({
+  id: `u${now.toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`, name, avatar, created: now, stars: 0, rounds: 0, words: {}, level: 1, stories: {}, lessons: {}, letters: {}, read: {}, he: {}, missed: {},
+  gifted: Object.fromEntries(TYPES.map(t => [t.id, { level: 1, right: 0, total: 0, run: 0 }])), seen: {}, tests: [], test: null, days: {}, jungle: {},
+});
+export function readState(raw) {
+  const s = migrate(typeof raw === 'string' ? JSON.parse(raw) : raw);
+  const users = s.users.filter(u => u && typeof u.name === 'string').map(u => ({ ...newUser('', 'fox'), ...u, gifted: { ...newUser('', 'fox').gifted, ...u.gifted } }));
+  // Before 0.3.0 a word was known by its step alone, and those words stay known.
+  for (const u of users) u.words = Object.fromEntries(Object.entries(u.words).map(([id, w]) => [id, { ...w, recall: w.recall ?? (w.step >= KNOWN ? RECALLS : 0) }]));
+  return { ...emptyState(), ...s, settings: { ...emptyState().settings, ...s.settings }, users };
+}
+
+// ---- the practice log ----
+// What was done on each day, as numbers that only grow, so the days of two computers can be added up (see sync.js):
+//   sec      seconds of practice              rounds  finished rounds        today  "today with Tuki" finished
+//   said     times the child spoke English    fresh   English words met for the first time
+//   read     times the child read Hebrew aloud        he      Hebrew letters, syllables and words practised
+//   q, ok    מחוננים questions, and the ones that were right on the first try
+export const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+export function log(user, what, now = Date.now()) {
+  const day = (user.days ??= {})[dayKey(now)] ??= {};
+  for (const [k, n] of Object.entries(what)) if (n) day[k] = (day[k] ?? 0) + n;
+}
+const plusDays = (t, n) => { const d = new Date(t); d.setDate(d.getDate() + n); return +d; };   // days are not always 24 hours long
+export const weekStart = t => { const d = new Date(startOfDay(t)); return plusDays(d, -d.getDay()); };
+// One week for the parents, from Sunday. back: how many weeks ago.
+export function week(user, back = 0, now = Date.now()) {
+  const from = plusDays(weekStart(now), -7 * back), to = plusDays(from, 7), days = Array.from({ length: 7 }, (_, i) => ({ at: plusDays(from, i), ...user.days?.[dayKey(plusDays(from, i))] }));
+  const sum = {}; for (const { at, ...d } of days) for (const [k, n] of Object.entries(d)) sum[k] = (sum[k] ?? 0) + n;
+  const mine = Object.keys(user.words).filter(id => WORD[id]), inside = t => t >= from && t < to;
+  return { from, to, days, sum, practised: days.filter(d => d.sec || d.rounds || d.q || d.said).length,
+    fresh: mine.filter(id => inside(user.words[id].met)),
+    // Hard: not said well the last time, or missed after it had been learned.
+    hard: mine.filter(id => { const w = user.words[id]; return inside(w.day) && (w.hard || (w.step === 1 && w.met !== w.day)); }) };
+}
+export const hasWeek = (user, back, now = Date.now()) => { const from = dayKey(plusDays(weekStart(now), -7 * back)); return Object.keys(user.days ?? {}).some(d => d < from); };
+
+// ---- English ----
+// Which language the instructions are in: 'both' in level 1, 'en' from level 2.
+export const instructions = user => (user?.level ?? 1) > 1 ? 'en' : 'both';
+// result: { found: true|false (tapping), said: true|false|null (null = not checked),
+//   recalled: true when the child named the picture on the first try, without hearing the word first }
+export function rememberWord(user, id, { found = true, said = null, recalled = false }, now = Date.now()) {
+  const today = startOfDay(now);
+  if (!user.words[id]) log(user, { fresh: 1 }, now);
+  const w = user.words[id] ?? { step: 0, due: 0, hard: false, recall: 0, met: today };
+  if (recalled) { if (w.recallDay !== today) { w.recall = Math.min(RECALLS, w.recall + 1); w.recallDay = today; } }
+  else if (!found || said === false) w.recall = Math.min(w.recall, RECALLS - 1);
+  const top = w.recall >= RECALLS ? WAIT.length - 1 : KNOWN;   // the longest wait is only for known words
+  if (!found) w.step = 1;
+  else if (said === false) w.step = Math.max(1, Math.min(w.step, KNOWN - 1));
+  else if (w.day !== today || w.step === 0) w.step = Math.min(w.step + 1, Math.max(top, w.step));  // at most one step up a day
+  if (said !== null) w.hard = said === false;
+  w.day = today;
+  w.due = today + WAIT[w.step] * DAY;
+  user.words[id] = w;
+}
+export const wordState = (user, id) => { const w = user.words[id]; return !w ? 'new' : w.hard ? 'hard' : w.recall >= RECALLS ? 'known' : w.step >= KNOWN ? 'recognised' : 'learning'; };
+// Something learned "in the future" was saved while a computer's clock was wrong, so its due date says nothing. It is due now.
+export const isDue = (x, now = Date.now()) => x.due <= now || x.day > now + DAY;
+export const dueWords = (user, now = Date.now()) => Object.keys(user.words).filter(id => WORD[id] && isDue(user.words[id], now))
+  .sort((a, b) => (user.words[b].hard - user.words[a].hard) || user.words[a].due - user.words[b].due);
+
+const others = (w, n, r) => { const same = TOPIC[w.topic].words.filter(x => x.id !== w.id); return shuffle([w, ...shuffle(same, r).slice(0, n)], r); };
+export function englishRound(user, topicId, now = Date.now(), r = Math.random, limit = 3) {
+  const topic = TOPIC[topicId], inTopic = topic.words.map(w => w.id);
+  const fresh = inTopic.filter(id => !user.words[id]).slice(0, limit);
+  const words = [...fresh];
+  const add = ids => { for (const id of ids) if (words.length < 5 && !words.includes(id)) words.push(id); };
+  add(dueWords(user, now).slice(0, 2));
+  add(shuffle(inTopic.filter(id => user.words[id]), r).sort((a, b) => user.words[a].step - user.words[b].step));
+  const W = words.map(id => WORD[id]), mix = shuffle(W, r);
+  // Asked from memory: first the words met before that are not known yet, and new words only when there is nothing else.
+  const rank = w => fresh.includes(w.id) ? 2 : wordState(user, w.id) === 'known' ? 1 : 0, ask = shuffle(W, r).sort((a, b) => rank(a) - rank(b));
+  return [
+    ...fresh.map(id => ({ kind: 'meet', word: WORD[id] })),
+    ...mix.slice(0, 4).map(w => ({ kind: 'find', word: w, options: others(w, 3, r) })),
+    { kind: 'pairs', words: shuffle(W, r).slice(0, 3) },
+    ...ask.slice(0, 2).map(w => ({ kind: 'see', word: w })),
+    { kind: 'chat', word: ask[2] },
+  ];
+}
+// The daily review: waiting words from all topics, named from memory. Without a microphone they are found instead.
+export const REVIEW = 6;
+export function reviewRound(user, mic = true, now = Date.now(), r = Math.random, size = REVIEW) {
+  const W = shuffle(dueWords(user, now).slice(0, size), r).map(id => WORD[id]);
+  return [
+    ...W.map(w => mic ? { kind: 'see', word: w } : { kind: 'find', word: w, options: others(w, 3, r) }),
+    ...(W.length >= 3 ? [{ kind: 'pairs', words: shuffle(W, r).slice(0, 3) }] : []),
+    ...dueLetters(user, now).slice(0, 2).map(l => findLetter(user, l, r)),
+  ];
+}
+// Letters use the same waiting days as words, but only by finding them, because a letter's name isn't checked by voice.
+export const rememberLetter = (user, id, found, now = Date.now()) => remember(user.letters, id, found, now);
+export function remember(store, id, found, now = Date.now()) {
+  const l = store[id] ?? { step: 0, due: 0 }, today = startOfDay(now);
+  if (!found) l.step = 1; else if (l.day !== today || l.step === 0) l.step = Math.min(l.step + 1, WAIT.length - 1);
+  l.day = today; l.due = today + WAIT[l.step] * DAY; store[id] = l;
+}
+export const dueLetters = (user, now = Date.now()) => Object.keys(user.letters).filter(l => LETTERS[l] && isDue(user.letters[l], now)).sort((a, b) => user.letters[a].due - user.letters[b].due);
+// Letters to choose between. Look-alikes such as b and d join only once the letter is familiar, and then in small letters too.
+export function findLetter(user, l, r = Math.random) {
+  const known = (user.letters[l]?.step ?? 0) >= 2, close = CLOSE_LETTERS.filter(g => g.includes(l)).join(''), rest = shuffle(Object.keys(LETTERS).filter(x => x !== l), r);
+  const alike = rest.filter(x => close.includes(x)), other = rest.filter(x => !close.includes(x));
+  return { kind: 'letterFind', letter: l, small: known && r() < 0.6, options: shuffle([l, ...(known ? [...alike.slice(0, 2), ...other] : other).slice(0, 3)], r) };
+}
+export function letterRound(user, group, now = Date.now(), r = Math.random) {
+  const all = [...GROUPS[group]], fresh = all.filter(l => !user.letters[l]).slice(0, 3), step = l => user.letters[l]?.step ?? 0;
+  const old = shuffle(all.filter(l => !fresh.includes(l) && user.letters[l]), r).sort((a, b) => step(a) - step(b));
+  const now4 = [...fresh, ...old].slice(0, 4), firsts = shuffle(now4.filter(l => l !== 'x'), r).slice(0, 2);
+  const build = shuffle(BUILD[group], r).sort((a, b) => !!user.words[b] - !!user.words[a])[0];
+  return [
+    ...fresh.map(l => ({ kind: 'letter', letter: l })),
+    ...shuffle(now4, r).slice(0, 3).map(l => findLetter(user, l, r)),
+    ...firsts.map(l => ({ kind: 'letterFirst', letter: l, word: WORD[shuffle(LETTERS[l], r)[0]], options: findLetter({ letters: {} }, l, r).options })),
+    { kind: 'caps', letters: now4.slice(0, 4) },
+    { kind: 'build', word: WORD[build] },
+  ];
+}
+// Level 3. Reading a word doesn't count as naming it from memory, because the letters give it away.
+export function shortRound(user, vowel, r = Math.random) {
+  const all = shuffle(SHORT[vowel], r).sort((a, b) => (user.words[a]?.read ?? 0) - (user.words[b]?.read ?? 0)), five = all.slice(0, 5).map(w => WORD[w]);
+  const pick = w => ({ kind: 'readPick', word: w, options: shuffle([w, ...shuffle(all.filter(x => x !== w.id), r).slice(0, 3).map(x => WORD[x])], r) });
+  return [{ kind: 'build', word: five[0] }, ...five.slice(1, 4).map(w => ({ kind: 'read', word: w })), pick(five[0]), pick(five[4] ?? five[1]), { kind: 'build', word: five[4] ?? five[2] }];
+}
+export function sentenceRound(user, id, r = Math.random) {
+  const n = SENTENCES[id].list.map((_, i) => i), order = shuffle(n, r).sort((a, b) => (user.read[sentenceId(id, a)] ?? 0) - (user.read[sentenceId(id, b)] ?? 0));
+  const match = i => ({ kind: 'match', set: id, i, options: shuffle([i, ...shuffle(n.filter(x => x !== i), r).slice(0, 2)], r) });
+  return [...order.slice(0, 2).map(i => ({ kind: 'order', set: id, i })), ...order.slice(2, 5).map(match), match(order[0])];
+}
+export const talkRound = id => TALKS[id].questions.map((q, i) => ({ kind: 'talk', talk: id, i, q }));
+// ---- Hebrew reading ----
+// Everything is remembered under one key: l:letter, s:syllable, w:word, r:story.
+export const syllableIds = v => syllables(v).map(s => `s:${s}`);
+const firstSound = w => soundOf(HE_WORD[w].parts[0]);
+export function hebrewRound(store, what, mic = true, now = Date.now(), r = Math.random) {
+  // New things first, a few at a time, and then what is due or least known.
+  const plan = (ids, fresh, size) => {
+    const isNew = ids.filter(id => !store[id]).slice(0, fresh), old = shuffle(ids.filter(id => store[id]), r).sort((a, b) => isDue(store[b], now) - isDue(store[a], now) || store[a].step - store[b].step);
+    return { isNew: isNew.map(x => x.slice(2)), all: [...isNew, ...old].slice(0, size).map(x => x.slice(2)) };
+  };
+  if (what.letters) {
+    const g = HE_GROUPS.find(x => x.id === what.letters), { isNew, all } = plan(g.letters.map(l => `l:${l}`), 3, 5), regular = Object.keys(HE_LETTERS).filter(l => !HE_LETTERS[l].regular), finals = g.letters.filter(l => HE_LETTERS[l].regular);
+    // hard: with letters that look alike. easy: right after the letter was shown, with fewer and unlike ones.
+    const options = (l, hard) => { const close = HE_CLOSE.filter(c => c.includes(l)).join(''), pool = shuffle((HE_LETTERS[l].regular ? Object.keys(HE_LETTERS) : regular).filter(x => x !== l && HE_LETTERS[l].regular !== x && HE_LETTERS[x].regular !== l), r);
+      const other = pool.filter(x => !close.includes(x)); return shuffle([l, ...(hard ? [...pool.filter(x => close.includes(x)).slice(0, 2), ...other].slice(0, 3) : other.slice(0, 2))], r); };
+    const firsts = shuffle(all.filter(l => !HE_LETTERS[l].regular), r).slice(0, isNew.length > 1 ? 1 : 2);
+    // Two letters can sound the same, so the wrong options never sound like the right one.
+    const same = { 'א': 'עה', 'ע': 'אה', 'ה': 'אע', 'ט': 'ת', 'ת': 'ט', 'כ': 'קח', 'ק': 'כ', 'ח': 'כ', 'ו': 'ב', 'ב': 'ו', 'ס': 'שצ', 'ש': 'ס', 'צ': 'ס' };
+    const unlike = l => shuffle([l, ...shuffle(regular.filter(x => x !== l && !(same[l] ?? '').includes(x)), r).slice(0, 3)], r);
+    // Each new letter is shown and found at once. Then comes the check: every letter of the round by its name, among look-alikes.
+    return [...isNew.flatMap(letter => [{ kind: 'letter', letter }, { kind: 'find', letter, options: options(letter) }]), ...shuffle(all, r).map(letter => ({ kind: 'find', letter, check: true, options: options(letter, true) })),
+      ...firsts.map(letter => ({ kind: 'first', letter, word: shuffle(HE_LETTERS[letter].words, r)[0], options: unlike(letter) })), ...(finals.length ? [{ kind: 'finals', letters: shuffle(finals, r).slice(0, 4) }] : [])];
+  }
+  if (what.vowel) {
+    const { isNew, all } = plan(syllableIds(what.vowel), 4, 6), mine = syllables(what.vowel);
+    const others = ['a', 'i', 'o', 'u', 'e'].filter(v => v !== what.vowel).flatMap(v => syllables(v));
+    // Half of the wrong options change the letter and half change the ניקוד.
+    const options = s => { const out = [s], sounds = new Set([soundOf(s)]), letter = s[0]; for (const x of [...shuffle(others.filter(x => x[0] === letter), r).slice(0, 1), ...shuffle(mine.filter(x => x[0] !== letter), r).slice(0, 2), ...shuffle(mine, r)]) if (out.length < 4 && !sounds.has(soundOf(x))) { sounds.add(soundOf(x)); out.push(x); } return shuffle(out, r); };
+    const words = Object.keys(HE_WORD), starts = shuffle(all, r).map(s => ({ s, w: shuffle(words.filter(w => firstSound(w) === soundOf(s) && HE_WORD[w].parts[0][0] === s[0]), r)[0] })).filter(x => x.w).slice(0, 2);
+    return [...(isNew.length ? [{ kind: 'vowel', vowel: what.vowel }] : []), ...all.slice(0, 4).map(syllable => ({ kind: 'syllable', syllable, options: options(syllable) })), ...shuffle(all, r).slice(0, 3).map(syllable => ({ kind: 'readSyllable', syllable })),
+      ...starts.map(({ s, w }) => ({ kind: 'starts', syllable: s, word: w, options: shuffle([w, ...shuffle(words.filter(x => firstSound(x)?.replace(/[aeiou]$/, '') !== soundOf(s).replace(/[aeiou]$/, '')), r).slice(0, 2)], r) }))];
+  }
+  if (what.sounds) {
+    // First only by ear, then with letters, and then with the letter missing from the written word.
+    const { id, key, last, words } = HE_SOUNDS.find(x => x.id === what.sounds), { all } = plan(words.map(w => `${key}:${w}`), 4, 7), at = w => edge(w, last);
+    const pair = w => shuffle(words.filter(x => x !== w && at(x).sound === at(w).sound && at(w).sound), r)[0];
+    const by = id === 'finals' ? [] : all.filter(pair).slice(0, 3), rest = [...all.filter(w => !by.includes(w)), ...shuffle(words.filter(w => !all.includes(w)), r)].slice(0, id === 'finals' ? 6 : 4);
+    const same = w => { const mate = pair(w), out = [mate]; for (const x of shuffle(words, r)) if (out.length < 3 && x !== w && !out.some(o => at(o).sound === at(x).sound)) out.push(x); return { kind: 'same', word: w, mate, last, key, options: shuffle(out, r) }; };
+    // Only letters that can stand at that end, and none that sounds like the right one, except the other form of a final letter.
+    const forms = last ? [...'בגדזחטלסקרשתךםןףץ'] : Object.keys(HE_LETTERS).filter(l => !HE_LETTERS[l].regular);
+    const letters = (w, trap) => { const { letter, sound } = at(w), two = trap && HE_LETTERS[letter].regular; return shuffle([letter, ...(two ? [two] : []), ...shuffle(forms.filter(l => l !== letter && !(HE_ALIKE[sound] ?? sound).includes(l)), r)].slice(0, 4), r); };
+    const ask = (w, i) => { const fill = i >= rest.length / 2; return { kind: fill ? 'missing' : 'edge', word: w, last, key, options: letters(w, id === 'finals' && fill) }; };
+    return [...by.map(same), ...rest.map(ask)];
+  }
+  const set = HE_WORD_SETS.find(s => s.id === what.words).words, { all } = plan(set.map(w => `w:${w}`), 4, 7), near = w => shuffle(set.filter(x => x !== w), r).sort((a, b) => (HE_WORD[b].text[0] === HE_WORD[w].text[0]) - (HE_WORD[a].text[0] === HE_WORD[w].text[0]));
+  const pick = (kind, word, n) => ({ kind, word, options: shuffle([word, ...near(word).slice(0, n)], r) }), w = [...all, ...shuffle(set.filter(x => !all.includes(x)), r)];
+  return [...w.slice(0, 3).map(word => ({ kind: 'read', word })), pick('pick', w[3], 3), pick('which', w[0], 2), { kind: 'build', word: w[1] }, pick('pick', w[2], 3), pick('which', w[4], 2), { kind: 'build', word: w[5] }];
+}
+// A level 2 story starts by meeting the words the child has not learned yet.
+export const storyWords = (user, id) => STORIES[id].words.filter(w => !user.words[w]);
+
+// A lesson: up to two words from before, the new words, the questions, the story's phrase, and one new word again before leaving.
+export function lessonPlan(user, id, now = Date.now(), r = Math.random) {
+  const l = LESSONS[id], met = TOPIC[id].words.filter(w => user.words[w.id] && !l.words.includes(w.id)), due = new Set(dueWords(user, now));
+  const fresh = l.words.filter(w => !user.words[w]), warm = shuffle(met, r).sort((a, b) => due.has(b.id) - due.has(a.id)).slice(0, 2);
+  // The last question is about a word that wasn't the answer a moment ago.
+  const lately = l.questions.filter(q => q.word).at(-1).word, last = shuffle(fresh.length > 1 ? fresh : l.words, r).find(w => w !== lately);
+  return [
+    ...warm.map(w => ({ kind: 'warm', word: w })),
+    ...fresh.map(w => ({ kind: 'meet', word: WORD[w] })),
+    ...l.questions.map((q, i) => ({ kind: 'ask', q, key: `ls_${id}_${i + 1}` })),
+    { kind: 'phrase' },
+    { kind: 'last', word: WORD[last] },
+  ];
+}
+
+export const starsFor = (right, total) => total === 0 ? 3 : right / total >= 0.85 ? 3 : right / total >= 0.5 ? 2 : 1;
+
+// ---- מחוננים ----
+export function nextQuestion(user, type, now = Date.now(), r = Math.random) {
+  const level = user.gifted[type].level;
+  if (type === 'numbers' || type === 'shapes') {
+    const make = type === 'numbers' ? numberSeries : shapeSeries;
+    let q = make(level, r);
+    for (let i = 0; i < 30 && user.seen[q.id]; i++) q = make(level, r);
+    return q;
+  }
+  // Unseen first, then the level closest to the child's, then the one seen longest ago. Missed questions come back by themselves.
+  return shuffle(WRITTEN.filter(q => q.type === type && !waiting(user.missed[q.id])), r).sort((a, b) =>
+    (!!user.seen[a.id] - !!user.seen[b.id]) || (user.seen[a.id] && user.seen[b.id] ? user.seen[a.id] - user.seen[b.id] : 0) || Math.abs(a.d - level) - Math.abs(b.d - level))[0];
+}
+// A missed question comes back after 2 days, and again a week after it was solved. Then it is done.
+// Entries stay after that, because the sync would bring a deleted one back. A generated question is kept whole, since it is in no list.
+// at: when it was last answered. Between two devices the later answer counts, because a new mistake matters more than an old success.
+const MISS_WAIT = [0, 2, 7], MISS_DONE = MISS_WAIT.length;
+const waiting = m => !!m && m.step < MISS_DONE;
+export function rememberMiss(user, q, right, now = Date.now()) {
+  const m = user.missed[q.id], today = startOfDay(now);
+  if (!right) { user.missed[q.id] = { step: 1, day: today, due: today + MISS_WAIT[1] * DAY, at: now, ...(!WRITTEN_BY_ID[q.id] && { q }) }; return; }
+  if (!waiting(m) || !isDue(m, now)) return;
+  const step = m.step + 1;
+  user.missed[q.id] = step < MISS_DONE ? { ...m, step, day: today, due: today + MISS_WAIT[step] * DAY, at: now } : { step, day: today, due: today, at: now };
+}
+const WRITTEN_BY_ID = Object.fromEntries(WRITTEN.map(q => [q.id, q]));
+// The missed questions that are waiting to come back, the longest waiting first. Without a type, from all types.
+export function dueQuestions(user, type = null, now = Date.now()) {
+  return Object.entries(user.missed).filter(([, m]) => waiting(m) && isDue(m, now)).sort(([, a], [, b]) => a.due - b.due)
+    .map(([id, m]) => WRITTEN_BY_ID[id] ?? m.q).filter(q => q && (!type || q.type === type));
+}
+// A round of practice: a type for each place, and in some places a missed question that came back.
+// Not all of the round, so that a hard day isn't followed by a round of only hard questions.
+export const BACK = 4;
+export function giftedPlan(user, type = null, now = Date.now(), r = Math.random, size = 10, most = BACK) {
+  const plan = (type ? Array(size).fill(type) : mixedTypes(user, size, r)).map(t => ({ type: t, back: null }));
+  let left = most;
+  for (const q of dueQuestions(user, type, now)) {
+    const free = plan.filter(p => p.type === q.type && !p.back);
+    if (!left) break;
+    if (free.length) { free[Math.floor(r() * free.length)].back = q; left--; }
+  }
+  return plan;
+}
+export function rememberAnswer(user, q, right, now = Date.now()) {
+  const g = user.gifted[q.type];
+  g.total++; if (right) g.right++;
+  log(user, { q: 1, ok: right ? 1 : 0 }, now);
+  g.run = right ? Math.max(1, g.run + 1) : Math.min(-1, g.run - 1);
+  if (g.run >= 3 && g.level < 3) { g.level++; g.run = 0; }
+  if (g.run <= -2 && g.level > 1) { g.level--; g.run = 0; }
+  user.seen[q.id] = now;
+  rememberMiss(user, q, right, now);
+  const ids = Object.keys(user.seen);           // generated questions add up, so forget the oldest
+  if (ids.length > 600) for (const id of ids.sort((a, b) => user.seen[a] - user.seen[b]).slice(0, 100)) delete user.seen[id];
+}
+// The practice test: five timed sections, one for each type, going from easy to hard like the real one.
+// The whole test is kept with the child, answers and time left included, so it survives closing the app.
+export const TEST_SIZE = 10;
+const TEST_STEPS = [1, 1, 1, 2, 2, 2, 2, 3, 3, 3];
+export function newTest(user, minutes, now = Date.now(), r = Math.random) {
+  return {
+    at: now, minutes, part: 0, begun: false, done: false,
+    parts: TYPES.map(({ id: type }) => {
+      const used = new Set();
+      const qs = TEST_STEPS.map(d => {
+        let q;
+        if (type === 'numbers' || type === 'shapes') {
+          for (let i = 0; i < 60 && (!q || used.has(q.id) || user.seen[q.id]); i++) q = (type === 'numbers' ? numberSeries : shapeSeries)(d, r);
+        } else {
+          const seen = x => user.seen[x.id] ?? 0;
+          q = shuffle(WRITTEN.filter(x => x.type === type && x.d === d && !used.has(x.id)), r).sort((a, b) => seen(a) - seen(b))[0];
+        }
+        used.add(q.id);
+        return { q, order: shuffle(q.opts.map((_, i) => i), r), pick: null };   // pick: a place in q.opts, where 0 is the right one
+      });
+      return { type, left: minutes * 60, qs };
+    }),
+  };
+}
+// A test on paper is not kept, but its questions count as seen, so that the next test brings others.
+export function printedTest(user, test, now = Date.now()) { for (const p of test.parts) for (const x of p.qs) user.seen[x.q.id] = now; }
+// Closes the test: the answers count for practice too, and a short summary stays with the child.
+export function finishTest(user, test, now = Date.now()) {
+  if (test.done) return user.tests.at(-1);
+  test.done = true;
+  const types = {};
+  for (const p of test.parts) {
+    types[p.type] = { right: p.qs.filter(x => x.pick === 0).length, blank: p.qs.filter(x => x.pick === null).length, of: p.qs.length, seconds: Math.round(test.minutes * 60 - p.left) };
+    for (const x of p.qs) if (x.pick === null) { user.seen[x.q.id] = now; rememberMiss(user, x.q, false, now); } else rememberAnswer(user, x.q, x.pick === 0, now);
+  }
+  const summary = { at: now, minutes: test.minutes, types };
+  user.tests.push(summary);
+  return summary;
+}
+export const testTotal = t => Object.values(t.types).reduce((s, x) => ({ right: s.right + x.right, of: s.of + x.of }), { right: 0, of: 0 });
+
+// Mixed practice: every type appears, weaker ones more often.
+export function mixedTypes(user, n = 10, r = Math.random) {
+  const weight = t => { const g = user.gifted[t.id]; return 1.2 - (g.right + 1) / (g.total + 2) + (3 - g.level) * 0.1; };
+  const out = TYPES.map(t => t.id);
+  while (out.length < n) {
+    let x = r() * TYPES.reduce((s, t) => s + weight(t), 0);
+    out.push((TYPES.find(t => (x -= weight(t)) <= 0) ?? TYPES[0]).id);
+  }
+  return shuffle(out, r);
+}
+
+// ---- "today with Tuki" ----
+// About ten minutes, made anew each time: waiting words first, then something new, and a short part from another section the child uses.
+// The more words are waiting, the more of them come and the fewer new ones, so the pile doesn't grow.
+export const freshLimit = due => due <= 6 ? 3 : due <= 12 ? 2 : due <= 18 ? 1 : 0;
+export function todayPlan(user, mic = true, now = Date.now(), r = Math.random) {
+  const due = dueWords(user, now), limit = freshLimit(due.length), before = user.days?.[dayKey(now)]?.fresh ?? 0, fresh = Math.max(0, limit - before);
+  const next = limit ? nextEnglish(user, fresh, now, r) : { steps: [], sets: null };
+  const review = reviewRound(user, mic, now, r, limit === 3 ? REVIEW : limit ? 8 : 12).filter(s => !limit || s.kind !== 'pairs');
+  const words = new Set(review.filter(s => s.word).map(s => s.word.id));
+  // A word that was just named from the review isn't asked in the same way again.
+  const steps = [...review, ...next.steps.filter(s => s.kind !== 'see' || !words.has(s.word.id))];
+  if (mic && !steps.some(s => s.kind === 'chat' || s.kind === 'talk')) { const w = [...words].map(id => WORD[id])[0] ?? steps.find(s => s.word)?.word; if (w) steps.push({ kind: 'chat', word: w }); }
+  const side = sideDish(user);
+  return { english: steps, sets: next.sets, gifted: side === 'gifted' ? giftedPlan(user, null, now, r, 5, 2) : [], hebrew: side === 'hebrew' ? hebrewRound(user.he, nextHebrew(user.he, now), mic, now, r).slice(0, 6) : [] };
+}
+// The next new thing in the child's level. sets: what is counted as done at the end.
+function nextEnglish(user, fresh, now, r) {
+  const met = ws => ws.filter(w => user.words[w.id]).length, level = user.level ?? 1, plain = steps => ({ steps, sets: null });
+  const least = ids => ids.reduce((a, b) => (user.read[b] ?? 0) < (user.read[a] ?? 0) ? b : a);
+  if (level === 3) {
+    const kind = Object.keys(user.days ?? {}).length % 3;
+    if (kind === 0) { const reads = v => SHORT[v].reduce((n, w) => n + Math.min(3, user.words[w]?.read ?? 0), 0) / SHORT[v].length; return plain(shortRound(user, Object.keys(SHORT).reduce((a, b) => reads(b) < reads(a) ? b : a), r)); }
+    if (kind === 1) { const id = least(Object.keys(SENTENCES)); return { steps: sentenceRound(user, id, r), sets: id }; }
+    const id = least(Object.keys(TALKS).map(t => `talk_${t}`)); return { steps: talkRound(id.slice(5)), sets: id };
+  }
+  const list = level === 2 ? TOPICS_2 : [...TOPICS, ...TOPICS_2], all = list.flatMap(t => t.words), letters = [...GROUPS.join('')], known = letters.filter(l => user.letters[l]).length;
+  if (level === 2 && known < letters.length && known / letters.length <= met(all) / all.length) return plain(letterRound(user, GROUPS.findIndex(g => [...g].some(l => !user.letters[l])), now, r));
+  // A topic that was begun is finished before another one starts. When all are done, the least known topic comes again.
+  const open = list.filter(t => met(t.words) < t.words.length), known2 = t => t.words.reduce((n, w) => n + user.words[w.id].step, 0) / t.words.length;
+  const topic = open.find(t => met(t.words) > 0) ?? open[0] ?? list.reduce((a, b) => known2(b) < known2(a) ? b : a);
+  const steps = englishRound(user, topic.id, now, r, fresh);
+  return plain(steps.length > 9 ? steps.filter((s, i) => s.kind !== 'pairs') : steps);
+}
+// מחוננים or Hebrew reading, only when the child already uses it, and the one that was left longer.
+function sideDish(user) {
+  const last = k => Object.keys(user.days ?? {}).filter(d => user.days[d][k]).sort().at(-1) ?? '';
+  const uses = [Object.values(user.gifted).some(g => g.total) && ['gifted', last('q')], Object.keys(user.he).length > 0 && ['hebrew', last('he')]].filter(Boolean);
+  return uses.sort((a, b) => a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0)[0]?.[0] ?? null;
+}
+// What is waiting comes first, then what was begun, then the next thing.
+export function nextHebrew(store, now = Date.now()) {
+  const all = [...HE_GROUPS.map(g => [{ letters: g.id }, g.letters.map(l => `l:${l}`)]), ...HE_SOUNDS.map(s => [{ sounds: s.id }, s.words.map(w => `${s.key}:${w}`)]), ...HE_VOWELS.map(v => [{ vowel: v.id }, syllableIds(v.id)]), ...HE_WORD_SETS.map(s => [{ words: s.id }, s.words.map(w => `w:${w}`)])];
+  const due = ids => ids.filter(id => store[id] && isDue(store[id], now)).length, met = ids => ids.filter(id => store[id]).length;
+  const most = all.reduce((a, b) => due(b[1]) > due(a[1]) ? b : a);
+  return (due(most[1]) >= 3 ? most : all.findLast(([, ids]) => met(ids) && met(ids) < ids.length) ?? all[all.findLastIndex(([, ids]) => met(ids)) + 1] ?? all.at(-1))[0];
+}
+
+// ---- the jungle ----
+// Every few stars earn one sticker, and stars are never taken away: what is left is what was earned minus what was placed.
+// user.jungle holds each sticker by an id of its own: { pic, place, at: [x, y] in % of the picture, size, flip }.
+// One that was put back stays as { off: true }, because a key that disappears would come back with the next sync.
+export const STICKER_STARS = 5, SIZES = [9, 13, 18, 25];
+export const placed = (user, place) => Object.entries(user.jungle).filter(([, s]) => !s.off && (!place || s.place === place));
+// Two computers can each place the same last sticker while they are apart. Both stay, and the next one just waits a little longer.
+export const stickersLeft = user => Math.max(0, Math.floor(user.stars / STICKER_STARS) - placed(user).length);
+// Stars already collected towards the next sticker, 0 to STICKER_STARS - 1.
+export const starsTowards = user => Math.max(0, Math.min(STICKER_STARS - 1, user.stars - placed(user).length * STICKER_STARS));
+export const starsMissing = user => (placed(user).length + 1) * STICKER_STARS - user.stars;    // until the next one
+const within = ([x, y]) => [Math.min(96, Math.max(4, x)), Math.min(94, Math.max(6, y))].map(n => Math.round(n * 10) / 10);
+export function placeSticker(user, pic, place, now = Date.now(), r = Math.random) {
+  if (!stickersLeft(user)) return null;
+  // The emptiest of a few spots, so a new sticker doesn't land on another.
+  const taken = placed(user, place).map(([, s]) => s.at), room = p => Math.min(...taken.map(q => Math.hypot(p[0] - q[0], (p[1] - q[1]) * 9 / 16)), 1000);
+  const at = Array.from({ length: 16 }, () => within([12 + r() * 76, 34 + r() * 52])).sort((a, b) => room(b) - room(a))[0];
+  const id = `${now.toString(36)}${Math.floor(r() * 1e9).toString(36)}`;
+  user.jungle[id] = { pic, place, at, size: 1, flip: false };
+  return id;
+}
+export const changeSticker = (user, id, change) => { const s = user.jungle[id]; if (s && !s.off) user.jungle[id] = { ...s, ...change, at: within(change.at ?? s.at), size: Math.min(SIZES.length - 1, Math.max(0, change.size ?? s.size)) }; };
+export const putBack = (user, id) => { user.jungle[id] = { off: true }; };
