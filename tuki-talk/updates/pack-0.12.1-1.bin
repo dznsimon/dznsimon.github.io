@@ -1,0 +1,1014 @@
+import { TOPICS, TOPICS_2, TOPIC, WORD, AVATARS } from '../data/words.js';
+import { TYPES, cellSvg } from '../data/gifted.js';
+import { HE } from '../data/he.js';
+import { EN } from '../data/en.js';
+import { MOVES } from '../data/moves.js';
+import { GROUPS, LETTERS } from '../data/letters.js';
+import { SHORT, SENTENCES, TALKS, sentenceId, spoken, talkId, whole } from '../data/reading.js';
+import * as Cloud from './cloud.js';
+import { hebrewSection } from './hebrew.js';
+import { paper } from './paper.js';
+import { jungleScreen, waiting } from './jungle.js';
+import { STORIES, nearly } from '../data/stories.js';
+import { LESSONS } from '../data/lessons.js';
+import * as L from './learn.js';
+import * as S from './speech.js';
+import { ENGINES } from './engines/index.js';
+import { initSound, nextSound, silence, sayEn, sayHe, canSayHe, hush, CUT } from './sound.js';
+
+// ---- small helpers ----
+const root = document.getElementById('app');
+function h(tag, props = {}, ...kids) {
+  const [name, ...cls] = tag.split('.'), e = document.createElement(name || 'div');
+  if (cls.length) e.className = cls.join(' ');
+  for (const [k, v] of Object.entries(props ?? {})) {
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'html') e.innerHTML = v;            // only for drawings made by this app, never for typed text
+    else if (v === true) e.setAttribute(k, ''); else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  e.append(...kids.flat().filter(k => k != null && k !== false));
+  return e;
+}
+const img = (n, alt = '') => h('img', { src: `img/${n}.svg`, alt, draggable: 'false' });
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const icon = {
+  speaker: '<svg viewBox="0 0 24 24" fill="#17211F"><path d="M3 9v6h4l6 5V4L7 9z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="#17211F" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  mic: '<svg viewBox="0 0 24 24"><rect x="8.5" y="2" width="7" height="13" rx="3.5"/><path d="M5 11a7 7 0 0 0 14 0h-2.2a4.8 4.8 0 0 1-9.6 0zM10.9 17h2.2v4h-2.2z"/></svg>',
+  close: '<svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" stroke="#17211F" stroke-width="3.4" stroke-linecap="round"/></svg>',
+};
+const roundBtn = (i, label, onclick) => h('button.round', { 'aria-label': label, onclick, html: icon[i], 'data-back': i === 'close' });
+
+function picture(w, label) {
+  const i = w.img ?? w, box = h('div.pic');
+  if (i.startsWith('color:')) box.innerHTML = `<svg viewBox="0 0 100 100"><path d="M50 7c21-4 40 11 42 32 2 18-6 27-8 38-3 15-19 18-33 16-17-3-36 1-42-17C3 59 9 48 10 35 12 18 30 11 50 7Z" fill="${i.slice(6)}"/></svg>`;
+  else if (i.startsWith('number:')) {
+    const n = +i.slice(7), cols = n > 4 ? 5 : n, rows = Math.ceil(n / 5);
+    const dots = Array.from({ length: n }, (_, k) => { const inRow = Math.min(cols, n - 5 * Math.floor(k / 5)); return `<circle cx="${50 + ((k % 5) - (inRow - 1) / 2) * 17}" cy="${(rows > 1 ? 74 : 82) + Math.floor(k / 5) * 17}" r="6.5" fill="#E8402F"/>`; }).join('');
+    box.innerHTML = `<svg viewBox="0 0 100 100"><text x="50" y="58" text-anchor="middle" font-family="Secular One" font-size="70" fill="#17211F">${n}</text>${dots}</svg>`;
+  } else box.append(img(i, label ?? ''));
+  return box;
+}
+
+// ---- saved progress ----
+const store = window.tukiStore ?? { load: () => localStorage.getItem('tuki'), keep: () => {}, save: t => localStorage.setItem('tuki', t) };
+let state = L.emptyState(), user = null, loadProblem = false;
+try { const raw = store.load(); if (raw) state = L.readState(raw); }
+catch (e) { console.error(e); loadProblem = e instanceof L.NewerFile ? 'newer' : true; if (loadProblem === true) store.keep(); }   // put aside before anything is saved over it
+S.useEngine(state.settings.engine);
+const save = () => { state.saves = (state.saves ?? 0) + 1; store.save(JSON.stringify(state)); };
+
+// ---- screens ----
+// Each screen gets a ticket; anything still running from an older screen sees that its ticket expired and stops.
+let ticket = 0, quiet = null;   // quiet: the screen, outside of any round, on which progress from other computers may come in
+const calm = redraw => { quiet = { ticket, redraw }; Cloud.syncNow(); };
+const LEFT = Symbol('left the screen');
+function show(...nodes) { hush(); S.stopRecording(); ticket++; root.replaceChildren(...nodes); window.scrollTo(0, 0); return ticket; }
+const still = t => { if (t !== ticket) throw LEFT; };
+const run = f => f().catch(e => { if (e !== LEFT) { console.error(e); home(); } });
+
+const bar = (...kids) => h('div.bar', {}, ...kids);
+const heading = (key, text = HE[key]) => h('div.ask', {}, h('h1', {}, text), canSayHe(key) && roundBtn('speaker', 'השמעת ההוראה', () => sayHe(key)));
+// Instructions in the English section: level 1 says them in English and then in Hebrew, higher levels only in English.
+let hebrewOpen = false;    // the Hebrew reading section gives its instructions in Hebrew, whatever the English level is
+const english = () => !hebrewOpen && L.instructions(user) === 'en';
+const words = key => (english() ? EN : HE)[key];
+async function instruct(key, { short = false } = {}) {
+  const r = await sayEn(`i_${key}`);
+  if (r === CUT || english() || (short && r)) return r;     // CUT: a tap or another sound took over
+  return sayHe(key);
+}
+// In higher levels the small button says the instruction in Hebrew and shows it.
+function task(key) {
+  const text = h('h1', { class: english() ? 'en' : null }, words(key)), again = roundBtn('speaker', 'השמעת ההוראה', () => instruct(key));
+  return h('div.ask', {}, text, again, english() && h('button.btn.small', { onclick: () => { text.className = ''; text.textContent = HE[key]; sayHe(key); } }, 'בעברית'));
+}
+
+// Tuki on the long branch, asking the question of the screen.
+const branch = key => h('div.branch', {}, h('div.tuki', {}, img('tuki')), h('div.bubble', {}, h('h1', {}, HE[key]), canSayHe(key) && roundBtn('speaker', 'השמעת השאלה', () => sayHe(key))));
+const userBar = back => bar(
+  h('div.me', {}, img(user.avatar), user.name), h('div.grow'),
+  h('button.stars', { 'aria-label': `${user.stars} כוכבים. הג׳ונגל שלי`, onclick: () => jungle() }, img('star'), h('span', {}, String(user.stars)), img('palm-tree'), waiting(h, user)),
+  h('button.btn.small', { onclick: back[1], 'data-back': true }, back[0]));
+
+function usersScreen() {
+  if (!state.users.length) return editUser(usersScreen);
+  user = null; S.micOff();
+  show(bar(h('div.grow'), h('button.btn.small', { onclick: () => gate(parents) }, 'להורים')),
+    h('main.high', {}, branch('who'),
+      loadProblem && h('p', { role: 'alert' }, 'לא הצלחנו לקרוא את ההתקדמות השמורה. הקובץ הקודם נשמר בצד.'),
+      h('div.users', {}, state.users.map(u => h('button.user', { onclick: () => { user = u; lessonsOpen = false; home(); } }, img(u.avatar), u.name)))));
+  calm(usersScreen);
+}
+
+function editUser(done) {
+  let avatar = AVATARS[state.users.length % AVATARS.length];
+  const name = h('input', { type: 'text', maxlength: '14', id: 'name', autocomplete: 'off' });
+  const go = h('button.btn.go', { disabled: true, onclick: () => { state.users.push(L.newUser(name.value.trim(), avatar)); save(); done(); } }, 'יצירה');
+  name.addEventListener('input', () => { go.disabled = !name.value.trim(); });
+  name.addEventListener('keydown', e => { if (e.key === 'Enter' && !go.disabled) go.click(); });
+  const avatars = h('div.avatars', {}, AVATARS.map(a => h('button', { 'aria-label': a, 'aria-pressed': String(a === avatar), onclick: e => {
+    avatar = a; for (const b of avatars.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); } }, img(a))));
+  show(h('main', {}, h('h1', {}, 'משתמש חדש'), h('label.row', { for: 'name' }, h('span', {}, 'שם הילד או הילדה'), name), avatars,
+    h('div.row', {}, go, state.users.length > 0 && h('button.link', { onclick: done }, 'ביטול')),
+    !state.users.length && h('button.link', { onclick: () => gate(parents) }, 'כבר יש התקדמות ממכשיר אחר? להורים')));
+  if (!state.users.length) calm(usersScreen);
+  name.focus();
+}
+
+function home() {
+  hebrewOpen = false;
+  if (!user) return usersScreen();
+  S.micOff();
+  const done = !!user.days[L.dayKey(Date.now())]?.today, top = branch(done ? 'home' : 'today');
+  top.append(h('button.btn.go.review', { onclick: () => run(today) }, h('b', {}, 'היום עם טוקי'), h('span', {}, done ? 'סיימתם! אפשר עוד' : 'בערך 10 דקות')));
+  show(userBar(['החלפת משתמש', usersScreen]), h('main.high', {}, top, h('div.sections', {},
+    h('button.section.english', { onclick: topics }, h('b', {}, 'אנגלית'), h('div.hi.en', { 'aria-hidden': 'true' }, 'Hi!'), h('span', {}, 'מקשיבים ומדברים')),
+    h('button.section.gifted', { onclick: giftedMenu }, h('b', {}, 'מחוננים'), img('shapes'), h('span', {}, 'תרגול לשלב ב')),
+    h('button.section.hebrew', { onclick: () => { hebrewOpen = true; hebrew.menu(); } }, h('b', {}, 'קריאה'), h('div.hi.nikud', { 'aria-hidden': 'true' }, 'שָׁלוֹם'), h('span', {}, 'קוראים בעברית')))));
+  calm(home);
+}
+
+let lessonsOpen = false;   // the lessons are a choice beside the levels, and don't change the level
+let part = {};             // what is open in levels 2 and 3
+function topics() {
+  S.loadModel().catch(() => {});
+  const level = lessonsOpen ? 0 : user.level ?? 1, open = part[level] ?? PARTS[level]?.[0][0];
+  show(userBar(['חזרה', home]), h('main.top', {}, heading('topics'), levels(), PARTS[level] && choice(`רמה ${level}`, PARTS[level], open, p => { part[level] = p; }),
+    { 0: lessonTiles, 1: () => wordTiles(TOPICS), letters: letterTiles, words: () => wordTiles(TOPICS_2), stories: storyTiles, short: shortTiles, sentences: sentenceTiles, talks: talkTiles }[open ?? level]()));
+}
+const choice = (label, list, now, pick, redraw = topics) => h('div.row', { role: 'group', 'aria-label': label }, list.map(([id, name]) =>
+  h('button.btn.small' + (now === id ? '.go' : ''), { 'aria-pressed': String(now === id), onclick: () => { pick(id); redraw(); } }, name)));
+// Level 1 is words. Level 2 is letters, more words, and stories. Level 3 is first reading and talks. The level is kept, and it also decides the language of the instructions.
+const levels = () => choice('מה עושים', [[1, 'רמה 1'], [2, 'רמה 2'], [3, 'רמה 3'], [0, 'שיעורים עם טוקי']], lessonsOpen ? 0 : user.level ?? 1, n => { lessonsOpen = n === 0; if (n) { user.level = n; save(); } });
+const PARTS = { 2: [['letters', 'אותיות'], ['words', 'עוד מילים'], ['stories', 'סיפורים']], 3: [['short', 'קוראים מילים'], ['sentences', 'קוראים משפטים'], ['talks', 'מדברים עם טוקי']] };
+const wordTiles = list => h('div.tiles', {}, list.map(t => {
+  const met = t.words.filter(w => user.words[w.id]).length;
+  return h('button.tile', { 'data-topic': t.id, onclick: () => run(() => englishRound({ topic: t.id })) }, picture(t.icon), t.he, h('div.meter', {}, h('i', { style: `width:${100 * met / t.words.length}%` })), h('small', {}, `${met} מתוך ${t.words.length} מילים`));
+}));
+const letterTiles = () => h('div.tiles.wide', {}, GROUPS.map((g, i) => {
+  const met = [...g].filter(l => user.letters[l]).length, due = L.dueLetters(user).some(l => g.includes(l));
+  return h('button.tile', { 'data-letters': g, onclick: () => run(() => englishRound({ letters: i })) }, h('div.abc.en', {}, g.toUpperCase().split('').join(' ')),
+    h('div.meter', {}, h('i', { style: `width:${100 * met / g.length}%` })), h('small', {}, due ? 'הגיע הזמן לחזור' : `${met} מתוך ${g.length} אותיות`));
+}));
+const doneBefore = n => n ? h('span.stars-line', {}, img('star'), n === 1 ? 'פעם אחת' : `${n} פעמים`) : 'חדש';
+const shortTiles = () => h('div.tiles.wide', {}, Object.entries(SHORT).map(([v, ws]) => {
+  const met = ws.filter(w => user.words[w]?.read).length;
+  return h('button.tile', { 'data-short': v, onclick: () => run(() => englishRound({ short: v })) }, h('div.abc.en', {}, ws.slice(0, 2).join(' ')), h('div.meter', {}, h('i', { style: `width:${100 * met / ws.length}%` })), h('small', {}, `קראתם ${met} מתוך ${ws.length} מילים`));
+}));
+const sentenceTiles = () => h('div.tiles', {}, Object.entries(SENTENCES).map(([id, s]) => h('button.tile', { 'data-sentences': id, onclick: () => run(() => englishRound({ sentences: id })) }, picture(s.icon), s.he, h('small', {}, doneBefore(user.read[id])))));
+const talkTiles = () => h('div.tiles', {}, Object.entries(TALKS).map(([id, t]) => h('button.tile', { 'data-talk': id, onclick: () => run(() => englishRound({ talk: id })) }, picture(t.icon), t.he, h('small', {}, doneBefore(user.read[`talk_${id}`])))));
+// Stories and lessons: the topics of level 1, and under them the topics of level 2.
+const bothLevels = tile => [[1, TOPICS], [2, TOPICS_2]].flatMap(([n, list]) => [h('h2.group', {}, `הנושאים של רמה ${n}`), h('div.tiles', {}, list.map(tile))]);
+const lessonTiles = () => bothLevels(t => {
+  const l = LESSONS[t.id], fresh = l.words.filter(w => !user.words[w]).length;
+  return h('button.tile', { 'data-lesson': t.id, onclick: () => run(() => lesson(t.id)) }, picture(t.icon), l.he,
+    h('small', {}, user.lessons[t.id] ? h('span.stars-line', {}, img('star'), 'סיימתם כבר') : fresh ? (fresh === 1 ? 'מילה חדשה אחת' : `${fresh} מילים חדשות`) : 'חוזרים על מילים'));
+});
+const storyTiles = () => bothLevels(t => {
+  const s = STORIES[t.id], fresh = L.storyWords(user, t.id).length;
+  return h('button.tile.story', { 'data-story': t.id, onclick: () => storyChoice(t.id) }, scene(s.pages[0]), h('span.en', {}, s.title),
+    h('small', {}, user.stories[t.id] ? h('span.stars-line', {}, img('star'), 'סיפרתם כבר') : fresh ? `${fresh === 1 ? 'מילה חדשה אחת' : `${fresh} מילים חדשות`} לפני הסיפור` : 'אתם מכירים את כל המילים'));
+});
+
+// ---- English round ----
+// what: { topic }, { letters: a group's number }, { short: a vowel }, { sentences } or { talk }.
+async function englishRound(what) {
+  const from = ticket, mic = await S.micReady(); still(from);
+  const steps = what.topic ? L.englishRound(user, what.topic) : what.short ? L.shortRound(user, what.short) : what.sentences ? L.sentenceRound(user, what.sentences)
+    : what.talk ? L.talkRound(what.talk) : L.letterRound(user, what.letters);
+  const { right, total, summary } = await playEnglish(steps, mic, { back: topics });
+  readSet(what.sentences ?? (what.talk && `talk_${what.talk}`));
+  finish(L.starsFor(right, total), () => run(() => englishRound(what)), topics, ...summary);
+}
+const readSet = id => { if (id) user.read[id] = (user.read[id] ?? 0) + 1; };
+// Goes through the steps. more: how many steps of another section come after them on the same screen bar.
+async function playEnglish(steps, mic, { back, more = 0 }) {
+  const seen = new Set(), result = new Map(), heard = new Set();
+  const once = key => !heard.has(key) && !!heard.add(key);   // Hebrew follows an English phrase only the first time in a round
+  let right = 0, total = 0;
+  if (!mic) {   // the activities that are only speaking have nothing to do without a microphone
+    steps = steps.filter(s => !['see', 'chat', 'read'].includes(s.kind));
+    await new Promise(go => show(userBar(['חזרה', back]), h('main', {}, h('h1', {}, 'לא מצאנו מיקרופון'),
+      h('p', { style: 'max-width:560px;text-align:center' }, `אפשר לשחק גם בלי מיקרופון, אבל בלי לדבר. כדי לדבר, חברו מיקרופון ובדקו ${/Android/.test(navigator.userAgent) ? 'בהגדרות המכשיר, תחת ״אפליקציות״, ״טוקי טוק״ ואז ״הרשאות״, שמותר להשתמש במיקרופון.' : /Mac/.test(navigator.platform) ? 'בהגדרות המערכת, תחת ״פרטיות ואבטחה״ ואז ״מיקרופון״, שמותר ל-Tuki Talk להשתמש בו.' : 'בהגדרות הפרטיות של Windows שמותר לאפליקציות להשתמש בו.'}`),
+      h('button.btn.go', { onclick: go }, 'ממשיכים בלי לדבר'))));
+  }
+  const note = (w, r) => result.set(w.id, { ...{ found: true, said: null }, ...result.get(w.id), ...r });
+  const commit = w => { L.rememberWord(user, w.id, result.get(w.id) ?? {}); save(); };
+  for (const [i, s] of steps.entries()) {
+    const body = h('main'), perch = makePerch(), t = show(bar(h('div.progress', {}, h('i', { style: `width:${100 * i / (steps.length + more)}%` })), roundBtn('close', 'יציאה', home)), h('div.stage', {}, body, perch.el));
+    const env = { t, once, mic, body, perch, note, commit, first: i === steps.findIndex(x => x.kind === s.kind), opening: i === 0 };
+    if (s.kind === 'meet') await meet(env, s);
+    if (s.kind === 'find') { total++; if (await find(env, s)) right++; }
+    if (s.kind === 'pairs') await pairs(env, s);
+    if (s.kind === 'see') await see(env, s);
+    if (s.kind === 'chat') await chat(env, s);
+    if (s.letter) seen.add(s.letter);
+    if (s.kind === 'letter') await meetLetter(env, s);
+    if (s.kind === 'letterFind' || s.kind === 'letterFirst') { total++; if (await pickLetter(env, s)) right++; }
+    if (s.kind === 'caps') await caps(env, s);
+    if (s.kind === 'build') await build(env, s);
+    if (s.kind === 'read') await read(env, s);
+    if (s.kind === 'readPick') { total++; if (await readPick(env, s)) right++; }
+    if (s.kind === 'order') await order(env, s);
+    if (s.kind === 'match') { total++; if (await match(env, s)) right++; }
+    if (s.kind === 'talk') await talk(env, s);
+    still(t);
+  }
+  return { right, total, summary: [
+    seen.size > 0 && h('p', {}, 'האותיות של היום: ', h('span.en', {}, [...seen].sort().join(', ').toUpperCase())),
+    result.size > 0 && h('p', {}, 'המילים של היום: ', h('span.en', {}, [...result.keys()].map(id => cap(WORD[id].en)).join(', ')))] };
+}
+// One button for the day: waiting words, something new, and a few steps of מחוננים or Hebrew reading for a child who uses them.
+const DAY_STARS = 3;
+async function today() {
+  const from = ticket, mic = await S.micReady(); still(from);
+  if (mic) S.loadModel().catch(() => {});
+  const plan = L.todayPlan(user, mic), more = plan.gifted.length + plan.hebrew.length, first = !user.days[L.dayKey(Date.now())]?.today;
+  const { right, total, summary } = await playEnglish(plan.english, mic, { back: home, more }); readSet(plan.sets);
+  const day = { before: plan.english.length, all: plan.english.length + more, leave: home }; let good = right, all = total;
+  if (plan.gifted.length) { const g = await playGifted(plan.gifted, day); good += g.right + g.second / 2; all += plan.gifted.length; summary.push(g.line); }
+  if (plan.hebrew.length) {
+    hebrewOpen = true; const x = await hebrew.play(plan.hebrew, mic, day); hebrewOpen = false; good += x.right; all += x.total;
+    summary.push(hebrew.metLine(plan.hebrew));
+  }
+  L.log(user, { today: 1 }); if (first) user.stars += DAY_STARS;
+  finish(L.starsFor(good, all), null, home, ...summary, first && h('p', {}, `ועוד ${DAY_STARS} כוכבים על התרגול של היום`), 'today_done');
+}
+const wordCard = w => h('div.board.big', {}, picture(w), h('div.word.en', { style: `--n:${w.en.length}` }, cap(w.en)), h('div.he', {}, w.he));
+// Tuki on a twig beside the activity. His bubble holds an English line (in the conversation) and what to do now.
+function makePerch() {
+  const line = h('div.line.en'), tip = h('div.tip', { 'aria-live': 'polite' }), bubble = h('div.bubble', {}, line, tip), tuki = h('div.tuki', {}, img('tuki'), img('tuki-talk'));
+  return { el: h('aside.perch', {}, bubble, tuki, h('div.twig')), line, tip, bubble, tuki };
+}
+
+async function meet(env, { word }) {
+  env.body.append(task('meet'), wordCard(word));
+  if (env.first) { await instruct('meet'); still(env.t); }
+  await sayEn(word.id); still(env.t);
+  await move(env, word);
+  await speak(env, word, { playback: true });
+}
+
+// A movement that shows what the word means, for the words that have one.
+async function move(env, word) {
+  const m = MOVES[word.id]; if (!m) return;
+  const { tip, bubble } = env.perch, pic = env.body.querySelector('.board .pic');
+  tip.textContent = m[english() ? 0 : 1]; tip.classList.toggle('en', english()); bubble.classList.add('good'); pic.classList.add(m[2]);
+  if (await sayEn(`i_move_${word.id}`) !== CUT && !english()) await sayHe(`move_${word.id}`);
+  still(env.t); await sleep(2200); still(env.t);
+  pic.classList.remove(m[2]); bubble.classList.remove('good');
+  await sayEn(word.id); still(env.t);
+}
+
+async function find(env, { word, options }) {
+  const cards = h('div.cards');
+  env.body.append(task('find'), h('button.btn.hear', { onclick: () => sayEn(word.id) }, h('span', { html: icon.speaker }), 'שמיעת המילה'), cards);
+  let clean = true, touched = false;
+  const chosen = new Promise(done => cards.append(...options.map(o => h('button.pick', { 'aria-label': o.he, 'data-word': o.id, onclick: async e => {
+    const b = e.currentTarget; if (b.classList.contains('no') || cards.done) return; touched = true;
+    if (o === word) { cards.done = true; b.classList.add('right'); done(); }
+    else { clean = false; b.classList.add('no'); await instruct('wrong', { short: !env.once('wrong') }); if (env.t === ticket && !cards.done) sayEn(word.id); }
+  } }, picture(o)))));
+  (async () => { if (env.first) await instruct('find'); if (env.t === ticket && !touched) sayEn(word.id); })();
+  await chosen; still(env.t);
+  env.note(word, { found: clean }); env.commit(word);
+  for (const c of cards.children) if (c.dataset.word !== word.id) c.classList.add('no');
+  await speak(env, word, {});
+  return clean;
+}
+
+async function pairs(env, { words }) {
+  const sounds = h('div.cards.three'), pics = h('div.cards.three'), area = h('div');
+  env.body.append(task('pairs'), sounds, pics, area);
+  if (env.first) instruct('pairs');
+  let sel = null, left = words.length;
+  await new Promise((done, fail) => {
+    sounds.append(...L.shuffle(words).map(w => h('button.pick', { 'aria-label': 'השמעת מילה', 'data-sound': w.id, onclick: e => {
+      if (area.busy || e.currentTarget.disabled) return;
+      sel = { w, b: e.currentTarget }; for (const c of sounds.children) c.classList.toggle('sel', c === sel.b); sayEn(w.id);
+    } }, h('div.round', { html: icon.speaker }))));
+    pics.append(...L.shuffle(words).map(w => h('button.pick', { 'aria-label': w.he, 'data-word': w.id, onclick: async e => {
+      const b = e.currentTarget; if (!sel || area.busy || b.disabled) return;
+      if (sel.w !== w) { sayEn(sel.w.id); shake(b); return; }
+      area.busy = true; for (const x of [b, sel.b]) { x.disabled = true; x.classList.remove('sel'); x.classList.add('right'); } sel = null;
+      try { await speak({ ...env, body: area }, w, {}); area.replaceChildren(); area.busy = false; if (!--left) done(); } catch (x) { fail(x); }
+    } }, picture(w))));
+  });
+}
+
+async function see(env, { word }) {
+  env.body.append(task('see'), h('div.board.big', {}, picture(word)));
+  await instruct('see', { short: !env.first }); still(env.t);
+  await speak(env, word, { recall: true });
+}
+
+async function chat(env, { word }) {
+  const topic = TOPIC[word.topic], { line, tuki } = env.perch, board = h('div.board.big'), area = h('div');
+  const head = h('div', {}, task('hello'));
+  const ask = async id => { tuki.classList.add('talk'); await sayEn(id); tuki.classList.remove('talk'); still(env.t); };
+  env.body.append(head, board, area);
+  board.hidden = true; line.textContent = 'Hello!';
+  await instruct('hello'); still(env.t); await ask('hello');
+  await speak({ ...env, body: area }, { id: 'hello', en: 'hello', alt: ['hi'], line: true }, { recall: true });
+  area.replaceChildren(); head.replaceChildren(task('chat')); board.hidden = false; board.append(picture(word)); line.textContent = topic.ask;
+  await instruct('chat'); still(env.t); await ask(topic.askId);
+  await speak({ ...env, body: area }, word, { recall: true });
+}
+
+// ---- letters ----
+const both = l => `${l.toUpperCase()} ${l}`;
+async function meetLetter(env, { letter }) {
+  const word = WORD[LETTERS[letter][0]];
+  env.body.append(task('lt_meet'), h('div.letter-card', {}, h('div.big-letter.en', {}, both(letter)), h('div.board', {}, picture(word), h('div.tale.en', {}, cap(word.en)))));
+  if (env.first) { await instruct('lt_meet'); still(env.t); }
+  await sayEn(`abc_${letter}`); still(env.t); await sleep(250); still(env.t);
+  // The name is said and played back, but not checked: single letters are too short for the speech checker.
+  await speak(env, { id: `abc_${letter}`, en: letter, alt: [], line: true, free: true }, { playback: true });
+  env.body.querySelector('.say')?.remove();
+  await sayEn(`abc_${letter}_w`); still(env.t);
+  L.rememberLetter(user, letter, true); save();
+  await speak(env, word, {});
+}
+
+// Finds the letter that was heard, or the first letter of the word in the picture. Then the word is said out loud.
+async function pickLetter(env, { kind, letter, word, options, small }) {
+  const first = kind === 'letterFirst', key = first ? 'lt_first' : 'lt_find', hear = () => sayEn(first ? word.id : `abc_${letter}`), cards = h('div.cards');
+  env.body.append(task(key), first ? h('div.row.mid', {}, picture(word), roundBtn('speaker', 'שמיעת המילה', hear)) : h('button.btn.hear', { onclick: hear }, h('span', { html: icon.speaker }), 'שמיעת האות'), cards);
+  let clean = true, touched = false, over = false;
+  const chosen = new Promise(done => cards.append(...options.map(o => h('button.pick.letter.en', { 'data-letter': o, onclick: async e => {
+    const b = e.currentTarget; if (over || b.classList.contains('no')) return; touched = true;
+    if (o === letter) { over = true; b.classList.add('right'); done(); }
+    else { clean = false; b.classList.add('no'); await instruct('wrong', { short: !env.once('wrong') }); if (env.t === ticket && !over) hear(); }
+  } }, small ? o : o.toUpperCase()))));
+  (async () => { if (env.first) await instruct(key); if (env.t === ticket && !touched) hear(); })();
+  await chosen; still(env.t);
+  L.rememberLetter(user, letter, clean); save();
+  for (const c of cards.children) if (c.dataset.letter !== letter) c.classList.add('no');
+  const say = word ?? WORD[LETTERS[letter][0]];
+  await sayEn(first ? `abc_${letter}` : `abc_${letter}_w`); still(env.t);
+  if (!first) env.body.append(h('div.board.mid', {}, picture(say)));
+  await speak(env, say, {});
+  return clean;
+}
+
+async function caps(env, { letters }) {
+  const big = h('div.cards'), little = h('div.cards'); let sel = null, left = letters.length;
+  env.body.append(task('lt_caps'), big, little);
+  if (env.first) instruct('lt_caps');
+  await new Promise(done => {
+    big.append(...L.shuffle(letters).map(l => h('button.pick.letter.en', { 'data-big': l, onclick: e => { const b = e.currentTarget; if (b.disabled) return; sel = { l, b }; for (const c of big.children) c.classList.toggle('sel', c === b); sayEn(`abc_${l}`); } }, l.toUpperCase())));
+    little.append(...L.shuffle(letters).map(l => h('button.pick.letter.en', { 'data-small': l, onclick: e => {
+      const b = e.currentTarget; if (!sel || b.disabled) return;
+      if (sel.l !== l) { shake(b); sayEn(`abc_${sel.l}`); return; }
+      for (const x of [b, sel.b]) { x.disabled = true; x.classList.remove('sel'); x.classList.add('right'); } sel = null;
+      sayEn(`abc_${l}`); if (!--left) done();
+    } }, l)));
+  });
+  await sleep(900); still(env.t);
+}
+const shake = b => b.animate?.([{ transform: 'translateX(6px)' }, { transform: 'translateX(-6px)' }, {}], 180);
+
+// Puts the letters of a short word in order, and says the word.
+async function build(env, { word }) {
+  const slots = [...word.en].map(() => h('span.slot.en')), tiles = h('div.row'); let at = 0, misses = 0;
+  env.body.append(task('lt_build'), h('div.board.mid', {}, picture(word)), h('div.row.slots', { dir: 'ltr' }, slots, roundBtn('speaker', 'שמיעת המילה', () => sayEn(word.id))), tiles);
+  (async () => { if (env.first) await instruct('lt_build'); if (env.t === ticket && !at) sayEn(word.id); })();
+  let order = L.shuffle([...word.en]); while (order.join('') === word.en) order = L.shuffle(order);
+  await new Promise(done => tiles.append(...order.map(l => h('button.pick.letter.tile-letter.en', { 'data-tile': l, onclick: e => {
+    const b = e.currentTarget; if (b.disabled || at >= slots.length) return;
+    if (l !== word.en[at]) { shake(b); misses++; if (misses >= 2) for (const c of tiles.children) c.classList.toggle('sel', !c.disabled && c.dataset.tile === word.en[at]); return; }
+    b.disabled = true; b.classList.remove('sel'); for (const c of tiles.children) c.classList.remove('sel');
+    slots[at].textContent = at ? l : l.toUpperCase(); slots[at++].classList.add('full'); misses = 0; sayEn(`abc_${l}`); if (at === slots.length) done();
+  } }, l))));
+  await sleep(700); still(env.t); tiles.remove();
+  await sayEn(word.id); still(env.t);
+  await speak(env, word, {});
+}
+
+// ---- level 3: reading ----
+const markRead = word => { const w = user.words[word.id]; if (w) { w.read = (w.read ?? 0) + 1; save(); } };
+// The word alone, then its picture as the reward for reading it.
+async function read(env, { word }) {
+  const pic = h('div.board.mid', { style: 'visibility:hidden' }, picture(word));
+  env.body.append(task('rd_word'), h('div.print.en', {}, word.en), pic);
+  if (env.first) await instruct('rd_word'); still(env.t);
+  await speak(env, word, { recall: true, fromPrint: true }); markRead(word);
+  pic.style.visibility = ''; await sayEn(word.id); still(env.t); await sleep(900); still(env.t);
+}
+async function readPick(env, { word, options }) {
+  const cards = h('div.cards'); let clean = true;
+  env.body.append(task('rd_pick'), h('div.print.en', {}, word.en), cards);
+  if (env.first) instruct('rd_pick');
+  await new Promise(done => cards.append(...options.map(o => h('button.pick', { 'aria-label': o.he, 'data-word': o.id, onclick: async e => {
+    const b = e.currentTarget; if (cards.done || b.classList.contains('no')) return;
+    if (o === word) { cards.done = true; b.classList.add('right'); done(); } else { clean = false; b.classList.add('no'); sayEn(o.id); }
+  } }, picture(o)))));
+  still(env.t); env.note(word, { found: clean }); env.commit(word); markRead(word);
+  for (const c of cards.children) if (c.dataset.word !== word.id) c.classList.add('no');
+  await speak(env, word, {});
+  return clean;
+}
+const readSentence = id => { user.read[id] = (user.read[id] ?? 0) + 1; save(); };
+// Hears a sentence, puts its words in order, and says all of it.
+async function order(env, { set, i }) {
+  const s = spoken(set, i), words = s.en.replace(/[.?!]$/, '').split(' '), slots = words.map(() => h('span.word-slot.en')), tiles = h('div.row', { dir: 'ltr' }); let at = 0, misses = 0;
+  env.body.classList.add('reading'); env.body.append(task('rd_order'), scene(SENTENCES[set].list[i]), h('div.row.sentence', { dir: 'ltr' }, slots, roundBtn('speaker', 'שמיעת המשפט', () => sayEn(s.id))), tiles);
+  (async () => { if (env.first) await instruct('rd_order'); if (env.t === ticket && !at) sayEn(s.id); })();
+  let mixed = L.shuffle(words); while (mixed.join() === words.join()) mixed = L.shuffle(words);
+  await new Promise(done => tiles.append(...mixed.map(w => h('button.btn.word-tile.en', { 'data-word-tile': w, onclick: e => {
+    const b = e.currentTarget; if (b.disabled || at >= words.length) return;
+    if (w !== words[at]) { shake(b); if (++misses >= 2) for (const c of tiles.children) c.classList.toggle('sel', !c.disabled && c.dataset.wordTile === words[at]); return; }
+    b.disabled = true; for (const c of tiles.children) c.classList.remove('sel');
+    slots[at].textContent = w + (at === words.length - 1 ? '.' : ''); slots[at++].classList.add('full'); misses = 0; if (at === words.length) done();
+  } }, w))));
+  await sleep(400); still(env.t); tiles.remove();
+  await speak(env, s, { recall: false }); readSentence(s.id);
+}
+async function match(env, { set, i, options }) {
+  const s = spoken(set, i), cards = h('div.cards.three.scenes'); let clean = true;
+  env.body.append(task('rd_match'), h('div.tale.en', {}, s.en), cards);
+  if (env.first) instruct('rd_match');
+  await new Promise(done => cards.append(...options.map(o => h('button.pick', { 'aria-label': SENTENCES[set].list[o].he, 'data-sentence': `${set}_${o}`, onclick: e => {
+    const b = e.currentTarget; if (cards.done || b.classList.contains('no')) return;
+    if (o === i) { cards.done = true; b.classList.add('right'); done(); } else { clean = false; b.classList.add('no'); sayEn(sentenceId(set, o)); }
+  } }, scene(SENTENCES[set].list[o])))));
+  still(env.t); for (const c of cards.children) if (!c.classList.contains('right')) c.classList.add('no');
+  await speak(env, s, { recall: true, fromPrint: true }); readSentence(s.id);
+  return clean;
+}
+
+// Tuki asks a question. One word is a fine answer, and then the whole sentence is said together.
+async function talk(env, { talk: id, i, q }) {
+  const { t, perch } = env, key = talkId(id, i), names = q.words ?? [], frame = h('div.tale.en', {}, q.frame);
+  const named = w => w && Object.values(WORD).find(x => x.en === w || `${x.en}s` === w), pics = names.map(([w]) => named(w)).filter(Boolean);
+  env.body.classList.add('reading'); env.body.append(h('div.ask', {}, h('h1.en', {}, EN.tk)), q.scene ? scene(q.scene) : pics.length > 1 ? h('div.row.hints', {}, pics.slice(0, 6).map(w => picture(w))) : h('div.board.mid', {}, picture('grinning-face')), frame);
+  if (env.first) await instruct('tk'); still(t);
+  const ask = () => run(() => tuki(env, q.ask, key));
+  env.body.append(h('div.row', {}, roundBtn('speaker', 'השמעת השאלה שוב', ask), h('button.btn.small', { onclick: () => { perch.tip.textContent = q.ask[1]; sayHe(key); } }, 'בעברית')));
+  await tuki(env, q.ask, key);
+  if (!env.mic) { const go = h('button.btn.go', {}, 'עניתי!'); env.body.append(go); await new Promise(r => { go.onclick = r; }); still(t); await sayEn(`${key}_a${q.open ? 0 : 1}`); still(t); return; }
+  const listen = micButton(env, { keep: true }), sentences = names.flatMap(ws => ws.map(w => whole(q, w).toLowerCase().replace('.', '')));
+  const wait = () => { perch.line.textContent = q.ask[0]; perch.tip.textContent = ''; perch.bubble.classList.remove('good'); };
+  const hear = async (rec, accept) => { perch.tip.textContent = words('checking'); try { const r = await S.check(rec.samples, rec.rate, accept); still(t); return r; } catch (e) { console.warn(e); still(t); return null; } };   // null: the check failed, which never counts against the child
+  let tries = 0, quiet = 0, answer = null, full = false;
+  while (!answer && tries < 2) {
+    wait(); const rec = await listen(); still(t);
+    if (rec === 'skip') return;
+    if (!rec) { if (++quiet >= 3) return; const k = state.settings.auto ? 'l_wait' : 'l_silent'; await tuki(env, line(k), `i_${k}`, null); continue; }
+    if (!state.settings.check) { answer = names[0] ?? ['']; full = true; break; }
+    const r = await hear(rec, [...sentences, ...names.flat(), ...(q.open ?? [])]);
+    if (!r) { answer = names[0] ?? ['']; full = true; break; }
+    if (r.ok) {
+      answer = names.find(ws => S.matches(r.text, ws)) ?? [''];
+      const word = named(answer[0]); if (word) { env.note(word, { said: true, ...(tries === 0 && { recalled: true }) }); env.commit(word); }
+      full = !!q.open || sentences.some(x => S.matches(r.text, [x])); break;
+    }
+    // After a miss Tuki shows how an answer sounds.
+    if (++tries < 2) { await tuki(env, line('again'), 'i_again', null); await tuki(env, [q.open ? 'My name is Tuki.' : whole(q, names[0][0]), ''], `${key}_a${q.open ? 0 : 1}`, null); }
+  }
+  if (!answer) { await tuki(env, line('l_try'), 'i_l_try', null); return; }
+  if (answer[0]) frame.textContent = whole(q, answer[0]);
+  if (!full) {
+    await tuki(env, line('tk_whole'), 'i_tk_whole', env.once('tk_whole') ? 'tk_whole' : null);
+    await tuki(env, [frame.textContent, ''], `${key}_a${names.indexOf(answer) + 1}`, null);
+    if (await listen() === 'skip') return; still(t);          // said together, not checked
+  }
+  perch.bubble.classList.add('good'); await tuki(env, line('good'), Math.random() < 0.5 ? 'well_done' : 'great_job', null); await sleep(500); still(t);
+}
+
+// The microphone button and the skip button. The function it returns waits, for as long as it takes, for the child to tap and talk:
+// it resolves the recording, null when nothing was heard, or 'skip'.
+// With the "auto" setting it listens without a tap, once Tuki is quiet. If the child stays silent twice in a row it goes back to waiting for
+// a tap, so the microphone isn't left open in an empty room. keep: leave Tuki's text as it is while listening.
+const AUTO = { wait: 12, least: 0.12 };
+const spoke = () => L.log(user, hebrewOpen ? { read: 1 } : { said: 1 });
+function micButton({ t, body, perch }, { keep = false } = {}) {
+  const { tip, bubble } = perch, mic = h('button.mic', { 'aria-label': 'הקלטה', disabled: true, html: icon.mic });
+  const skip = h('button.btn.small', {}, 'דילוג'), skipped = new Promise(r => skip.addEventListener('click', () => r('skip'))), box = h('div.say', {}, skip, mic);
+  body.append(box); box.scrollIntoView?.({ block: 'nearest' });
+  const say = key => { tip.textContent = words(key); tip.classList.toggle('en', english()); };
+  const listen = async opts => {
+    mic.classList.add('on'); mic.disabled = false; bubble.classList.remove('good');
+    let why = null; const ended = Promise.race([new Promise(r => { mic.onclick = () => r('tap'); }), ...(opts ? [skipped, nextSound().then(() => 'sound')] : [])]).then(x => { why = x; });
+    const rec = await S.record({ ...opts, onLevel: v => mic.style.setProperty('--level', v), stop: ended });
+    mic.classList.remove('on'); mic.disabled = true; still(t);
+    return why === 'skip' || why === 'sound' ? why : rec;
+  };
+  let silent = 0;
+  return async () => {
+    while (state.settings.auto && silent < 2) {
+      const first = await Promise.race([silence().then(() => sleep(250)), skipped]); still(t);
+      if (first === 'skip') return first;
+      if (!keep) say('listening');
+      const rec = await listen(AUTO);
+      if (rec === 'sound') continue;              // the child played something again: listen once it is over
+      if (rec) { if (rec !== 'skip') { silent = 0; spoke(); } return rec; }
+      if (++silent < 2) return null;
+    }
+    if (state.settings.auto) say('tap_mic');
+    mic.disabled = false;
+    const go = await Promise.race([new Promise(r => { mic.onclick = () => r('rec'); }), skipped]); still(t);
+    if (go === 'skip') return go;
+    silent = 0; hush(); say('listening');
+    const rec = await listen(null); if (rec) spoke(); return rec;
+  };
+}
+
+// The speaking step that ends every activity. Two tries, then the app says the word again and moves on.
+// recall: no spoken model comes first. fromPrint: the word is written on the screen, so it doesn't count as named from memory.
+async function speak(env, word, { playback = false, recall = false, fromPrint = false }) {
+  const { t } = env, checkOn = state.settings.check && !word.free;
+  if (!env.mic) { if (word.line !== true) env.commit(word); await sleep(900); still(t); return; }
+  const { tip: text, bubble, tuki } = env.perch, turn = state.settings.auto ? 'listening' : 'tap_mic'; text.textContent = words(recall ? turn : 'say'); text.classList.toggle('en', english());
+  const listen = micButton(env);
+  const tell = (key, good) => { text.textContent = words(key); bubble.classList.toggle('good', !!good); return instruct(key, { short: !env.once(key) }); };
+  const model = async () => { tuki.classList.add('talk'); await sayEn(word.id); tuki.classList.remove('talk'); still(t); };
+  if (!recall) await tell('say'); still(t);
+  if (env.opening && !state.settings.auto) tell('tap_mic'); else text.textContent = words(turn);   // not awaited: a tap may cut it short
+  let said = null, recalled = false, quiet = 0;
+  for (let attempt = 1; attempt <= 2;) {
+    const rec = await listen(); if (rec === 'skip') break;
+    if (!rec) { if (++quiet >= 3) break; await tell('not_heard'); still(t); continue; }
+    if (playback && attempt === 1) { await model(); text.textContent = words('yours'); await S.playBack(rec); still(t); }
+    if (!checkOn) { said = null; await tell('good', true); break; }
+    text.textContent = words('checking');
+    let r; try { r = await S.check(rec.samples, rec.rate, [word.en, ...word.alt]); } catch (e) { console.warn(e); still(t); break; }  // a failed check never counts against the child
+    still(t);
+    if (r.ok) { said = true; recalled = recall && !fromPrint && attempt === 1; text.textContent = words('good'); bubble.classList.add('good'); await sayEn(Math.random() < 0.5 ? 'well_done' : 'great_job'); break; }
+    said = false;
+    if (attempt++ === 1) { await tell('again'); still(t); await model(); text.textContent = words(turn); }
+    else { await model(); await tell('later', true); await sleep(700); }
+  }
+  still(t);
+  if (word.line !== true) { if (said !== null) env.note(word, { said, ...(recalled && { recalled }) }); env.commit(word); }
+  await sleep(500); still(t);
+  text.textContent = ''; bubble.classList.remove('good');
+}
+
+// ---- lessons ----
+// Tuki teaches, asks, and waits for the answer. A miss brings a hint, a second miss brings the answer to say together, and then the lesson goes on.
+async function lesson(id) {
+  const l = LESSONS[id], from = ticket, mic = await S.micReady(); still(from);
+  if (mic) S.loadModel().catch(() => {});
+  const steps = L.lessonPlan(user, id), heard = new Set(), once = key => !heard.has(key) && !!heard.add(key), result = new Map();
+  const note = (w, r) => result.set(w.id, { found: true, said: null, ...result.get(w.id), ...r });
+  const commit = w => { L.rememberWord(user, w.id, result.get(w.id) ?? {}); save(); };
+  const topic = TOPIC[id], all = steps.length + 1;
+  const frame = i => { const body = h('main'), perch = makePerch(), t = show(bar(h('div.progress', {}, h('i', { style: `width:${100 * i / all}%` })), roundBtn('close', 'יציאה', topics)), h('div.stage', {}, body, perch.el)); return { t, once, mic, body, perch, note, commit, topic }; };
+  const start = frame(0);
+  start.body.append(h('h1', {}, l.he), h('div.board.big', {}, picture(topic.icon)));
+  await tuki(start, l.intro, `ls_${id}`); await sleep(500); still(start.t);
+  let met = 0;
+  for (const [i, s] of steps.entries()) {
+    const env = frame(i + 1), story = STORIES[id];
+    if (s.kind === 'meet') await meet({ ...env, first: met++ === 0, opening: met === 1 }, s);
+    if (s.kind === 'ask') { env.body.append(scene(s.q)); await askAndWait(env, s.q, s.key); }
+    if ((s.kind === 'warm' || s.kind === 'last') && !mic) {    // nothing to name without a microphone, so the word is heard and found
+      await find({ ...env, first: once('find') }, { word: s.word, options: L.shuffle([s.word, ...L.shuffle(topic.words.filter(w => w !== s.word)).slice(0, 3)]) });
+    } else if (s.kind === 'warm' || s.kind === 'last') {
+      env.body.append(h('div.board.big', {}, picture(s.word)));
+      if (once(s.kind)) { await tuki(env, line(`l_${s.kind}`), `i_l_${s.kind}`, `l_${s.kind}`); await sleep(300); still(env.t); }
+      await askAndWait(env, { kind: 'name', word: s.word.id, ask: [topic.ask, HE.see], heKey: 'see', also: [], right: null, hint: null }, topic.askId);
+    }
+    if (s.kind === 'phrase') {
+      env.body.append(scene(story.pages[0]));
+      await tuki(env, line('l_phrase'), 'i_l_phrase', 'l_phrase');
+      await askAndWait(env, { kind: 'phrase', ask: [story.say, story.sayHe], also: [], right: null, hint: line('l_whole') }, `st_${id}_say`);
+    }
+    still(env.t);
+  }
+  user.lessons[id] = (user.lessons[id] ?? 0) + 1;
+  finish(3, () => run(() => lesson(id)), topics, h('p', {}, 'המילים של השיעור: ', h('span.en', {}, l.words.map(w => cap(WORD[w].en)).join(', '))), 'l_bye');
+}
+const line = key => [EN[key], HE[key]];
+// Tuki says a line, and in level 1 its Hebrew follows. he: the Hebrew recording, null when there is only text.
+async function tuki(env, [en, he], audio, heAudio = audio) {
+  const { line: big, tip, tuki: bird } = env.perch;
+  big.textContent = en; tip.textContent = english() ? '' : he; tip.classList.remove('en');
+  bird.classList.add('talk'); const r = await sayEn(audio); bird.classList.remove('talk'); still(env.t);
+  if (r !== CUT && heAudio && !english()) await sayHe(heAudio);
+  still(env.t);
+}
+
+const YES = ['yes', 'yeah'], NO = ['no', 'nope'];
+async function askAndWait(env, q, key) {
+  const { t, perch, topic } = env, { bubble } = perch, word = q.word && WORD[q.word], ownWords = topic.words.flatMap(w => [w.en, ...w.alt]);
+  const accept = q.kind === 'yes' ? (q.answer ? YES : NO) : q.kind === 'open' ? ownWords : q.kind === 'phrase' ? nearly(q.ask[0]) : [word.en, ...word.alt, ...q.also];
+  const expect = q.kind === 'yes' ? (q.answer ? NO : YES) : q.kind === 'open' || q.kind === 'phrase' ? [] : ownWords;
+  const he = q.heKey ?? key, ask = () => { if (state.settings.auto || !env.body.querySelector('.mic.on')) run(() => tuki(env, q.ask, key, he)); };
+  const again = h('div.row', {}, roundBtn('speaker', 'השמעת השאלה שוב', ask), english() && h('button.btn.small', { onclick: () => { perch.tip.textContent = q.ask[1]; sayHe(he); } }, 'בעברית'));
+  env.body.append(again);
+  await tuki(env, q.ask, key, he);
+  const listen = env.mic ? micButton(env, { keep: true }) : tapAnswers(env, q, word);
+  // What Tuki asks stays in the bubble while he waits.
+  const wait = () => { perch.line.textContent = q.ask[0]; perch.tip.textContent = english() ? '' : q.ask[1]; bubble.classList.remove('good'); };
+  const good = async () => { bubble.classList.add('good'); if (q.right) await tuki(env, q.right, `${key}_r`, null); else { perch.line.textContent = EN.good; perch.tip.textContent = english() ? '' : HE.good; await sayEn('well_done'); } };
+  // An open question has no single word to give away, so the child may just move on.
+  const answer = q.kind === 'yes' ? [line(q.answer ? 'l_yes' : 'l_no'), `i_l_${q.answer ? 'yes' : 'no'}`, null] : q.kind === 'phrase' ? [q.ask, key, null] : word ? [[cap(word.en), word.he], word.id, null] : null;
+  let misses = 0, quiet = 0;
+  for (;;) {
+    wait();
+    const got = await listen(); still(t);
+    if (got === 'skip') break;
+    if (!got) { if (++quiet >= 4) break; const key = state.settings.auto ? 'l_wait' : 'l_silent'; await tuki(env, line(key), `i_${key}`, env.once(key) ? key : null); continue; }
+    if (env.mic && !state.settings.check) { await good(); break; }
+    let r = got;
+    if (env.mic) { perch.tip.textContent = words('checking'); try { r = await S.check(got.samples, got.rate, accept, expect); } catch (e) { console.warn(e); still(t); await good(); break; } still(t); }   // a failed check never counts against the child
+    if (r.ok) {
+      const said = q.kind === 'open' ? topic.words.find(w => S.matches(r.text, [w.en, ...w.alt])) : word;
+      if (said && env.mic) env.note(said, { said: true, ...(misses === 0 && q.kind !== 'choice' && { recalled: true }) });
+      else if (said && word) env.note(said, { found: misses === 0 });
+      if (said && (env.mic || word)) env.commit(said);
+      await good(); break;
+    }
+    if (++misses === 1) {
+      if (env.mic && word && S.matches(r.text, ownWords)) await tuki(env, line('l_other'), 'i_l_other', env.once('l_other') ? 'l_other' : null);
+      if (q.hint) await tuki(env, q.hint, q.kind === 'phrase' ? 'i_l_whole' : `${key}_h`, q.kind === 'phrase' ? 'l_whole' : `${key}_h`);
+      else await twoWords(env, word);
+      if (q.kind === 'phrase') await tuki(env, q.ask, key, null);
+      continue;
+    }
+    if (word) { env.note(word, env.mic ? { said: false } : { found: false }); env.commit(word); }
+    if (!answer) { await good(); break; }                      // an open question always gets a friendly answer
+    await tuki(env, line('l_answer'), 'i_l_answer', env.once('l_answer') ? 'l_answer' : null); await tuki(env, ...answer);
+    if (env.mic) { const last = await listen(); still(t); if (last === 'skip') break; }   // said together, not checked
+    bubble.classList.add('good'); await tuki(env, line('l_try'), 'i_l_try', null); break;
+  }
+  await sleep(700); still(t);
+}
+// The hint for a picture with no hint of its own: two words to choose between, heard and not written.
+async function twoWords(env, word) {
+  const other = L.shuffle(env.topic.words.filter(w => w !== word))[0], two = L.shuffle([word, other]);
+  await tuki(env, line('l_or'), 'i_l_or', null);
+  for (const w of two) { await sayEn(w.id); still(env.t); await sleep(250); still(env.t); }
+}
+// Without a microphone the child answers by tapping. Resolves the same as a checked recording.
+function tapAnswers(env, q, word) {
+  let answer = () => {};
+  const button = (cls, props, ok, kid) => h(`button.${cls}`, { ...props, onclick: e => { if (!ok) e.currentTarget.classList.add('no'); answer({ ok, text: props['data-word'] ?? '' }); } }, kid);
+  const box = q.kind === 'phrase' ? h('div.row', {}, button('btn.go', {}, true, 'אמרתי!'))
+    : q.kind === 'yes' ? h('div.row', {}, [[true, 'Yes'], [false, 'No']].map(([v, text]) => button('btn.en', { 'data-yes': String(v) }, v === q.answer, text)))
+    : h('div.cards.three', {}, (word ? L.shuffle([word, ...L.shuffle(env.topic.words.filter(w => w !== word)).slice(0, 2)]) : env.topic.words.filter(w => q.items.some(([n]) => n === w.img)).slice(0, 3)).map(w =>
+      button('pick', { 'aria-label': w.he, 'data-word': w.id }, !word || w === word, picture(w))));
+  env.body.append(box);
+  return () => new Promise(r => { answer = r; });
+}
+
+// ---- level 2: stories ----
+const HILLS = '<path d="M0 118C60 92 110 104 170 116S270 100 320 112V180H0Z" fill="#8CCB5E"/><path d="M0 146C80 126 150 150 220 140S300 132 320 138V180H0Z" fill="#5FAE4B"/>';
+const SCENES = {
+  meadow: `<path d="M0 0H320V180H0Z" fill="#BFE6EE"/><circle cx="276" cy="34" r="20" fill="#FFC83A"/><path d="M30 44c0-12 16-14 20-6 6-8 22-4 20 6z" fill="#fff"/>${HILLS}`,
+  tree: `<path d="M0 0H320V180H0Z" fill="#BFE6EE"/>${HILLS}<path d="M202 160 206 70H222L228 160Z" fill="#8A4B25"/><path d="M130 60C126 20 170 0 212 6 262 0 300 30 290 64 280 96 240 90 214 88 180 98 138 92 130 60Z" fill="#2FA36B"/>`,
+  sky: `<path d="M0 0H320V180H0Z" fill="#BFE6EE"/>${HILLS}`,
+  rainy: `<path d="M0 0H320V180H0Z" fill="#93AFC0"/><g fill="#5E8DB0" opacity=".25">${HILLS}</g><g opacity=".85">${HILLS}</g><path d="M40 84l-6 18M92 92l-6 18M150 80l-6 18M204 92l-6 18M262 82l-6 18M300 96l-6 18M120 118l-6 18M232 122l-6 18M62 126l-6 18" stroke="#2F8FC0" stroke-width="4" stroke-linecap="round"/>`,
+  snow: '<path d="M0 0H320V180H0Z" fill="#A9D3E6"/><path d="M0 112C60 90 120 104 180 112S280 98 320 108V180H0Z" fill="#DDEFF6"/><path d="M0 146C80 128 150 150 220 140S300 132 320 138V180H0Z" fill="#fff"/><g fill="#fff"><circle cx="24" cy="30" r="5"/><circle cx="66" cy="66" r="4"/><circle cx="88" cy="22" r="4"/><circle cx="160" cy="16" r="5"/><circle cx="196" cy="52" r="4"/><circle cx="240" cy="22" r="5"/><circle cx="296" cy="44" r="5"/><circle cx="28" cy="96" r="4"/><circle cx="300" cy="90" r="4"/></g>',
+  dusk: '<path d="M0 0H320V180H0Z" fill="#1C3F94"/><g fill="#FFC83A"><circle cx="50" cy="34" r="3"/><circle cx="110" cy="58" r="2.4"/><circle cx="150" cy="20" r="3"/><circle cx="280" cy="72" r="2.4"/></g><path d="M0 104C70 86 130 110 200 98S290 94 320 104V180H0Z" fill="#1B6E62"/><path d="M0 144C80 130 160 150 320 136V180H0Z" fill="#0F5F4E"/>',
+  nightroom: '<path d="M0 0H320V180H0Z" fill="#6F86C9"/><path d="M0 132H320V180H0Z" fill="#54619C"/><ellipse cx="160" cy="158" rx="116" ry="15" fill="#8A5C8E"/>',
+  water: '<path d="M0 0H320V180H0Z" fill="#CDEBF0"/><circle cx="276" cy="30" r="18" fill="#FFC83A"/><path d="M0 60C60 46 110 56 170 62S270 50 320 58V180H0Z" fill="#8CCB5E"/><path d="M0 84C50 72 90 92 150 82S260 74 320 86V180H0Z" fill="#4FB0D8"/><path d="M0 130C60 118 110 138 180 126S280 122 320 132V180H0Z" fill="#2F8FC0"/>',
+  night: '<path d="M0 0H320V180H0Z" fill="#1C3F94"/><path d="M262 16a24 24 0 1 0 22 36 20 20 0 0 1-22-36Z" fill="#FFE9A8"/><g fill="#FFC83A"><circle cx="50" cy="28" r="3"/><circle cx="110" cy="48" r="2.4"/><circle cx="170" cy="22" r="3"/><circle cx="216" cy="56" r="2"/></g><path d="M0 104C70 86 130 110 200 98S290 94 320 104V180H0Z" fill="#1B6E62"/><path d="M0 144C80 130 160 150 320 136V180H0Z" fill="#0F5F4E"/>',
+  room: '<path d="M0 0H320V180H0Z" fill="#FFD9A0"/><path d="M118 14H202V74H118Z" fill="#fff"/><path d="M123 19H158V69H123ZM163 19H197V69H163Z" fill="#BFE6EE"/><path d="M0 132H320V180H0Z" fill="#C98A56"/><ellipse cx="160" cy="158" rx="116" ry="15" fill="#E8604C"/>',
+  dark: '<path d="M0 0H320V180H0Z" fill="#22306B"/><circle cx="160" cy="92" r="84" fill="#2E3F86"/>',
+  road: `<path d="M0 0H320V180H0Z" fill="#BFE6EE"/><circle cx="276" cy="34" r="20" fill="#FFC83A"/>${HILLS}<path d="M0 132H320V172H0Z" fill="#59636B"/><path d="M10 152H50M80 152H120M150 152H190M220 152H260M290 152H320" stroke="#FFF9EC" stroke-width="5"/>`,
+};
+function scene(p) {
+  const el = h('div.scene', { html: `<svg viewBox="0 0 320 180" preserveAspectRatio="none">${SCENES[p.bg]}</svg>` });
+  for (const [name, x, y, size, extra = ''] of p.items) {
+    const it = picture(name); it.classList.add('item', ...(extra ? [extra] : []));
+    it.style.cssText = `left:${x}%;top:${y}%;width:${size * 0.8}%`;
+    el.append(it);
+  }
+  return el;
+}
+
+function storyChoice(id) {
+  const s = STORIES[id];
+  show(userBar(['חזרה', topics]), h('main.top', {}, h('h1.en', {}, s.title), scene(s.pages[0]), h('div.row', {},
+    h('button.btn.go', { onclick: () => run(() => story(id)) }, 'עוזרים לטוקי לספר'),
+    h('button.btn', { onclick: () => run(() => story(id, true)) }, 'קוראים יחד עם מבוגר'))));
+}
+
+// Tuki tells the story and the child says the repeated line. Read together: no microphone, and a question on every page.
+async function story(id, together = false) {
+  const s = STORIES[id], from = ticket, mic = !together && await S.micReady(); still(from);
+  if (mic) S.loadModel().catch(() => {});
+  const fresh = L.storyWords(user, id).map(w => WORD[w]), all = fresh.length + s.pages.length;
+  const frame = i => { const body = h('main'), perch = makePerch(), t = show(bar(h('div.progress', {}, h('i', { style: `width:${100 * i / all}%` })), roundBtn('close', 'יציאה', topics)), h('div.stage', {}, body, perch.el)); return { t, mic, body, perch }; };
+  const heard = new Set(), once = key => !heard.has(key) && !!heard.add(key), result = new Map();
+  const note = (w, r) => result.set(w.id, { found: true, said: null, ...result.get(w.id), ...r });
+  const commit = w => { L.rememberWord(user, w.id, result.get(w.id) ?? {}); save(); };
+  for (const [i, word] of fresh.entries()) { const env = { ...frame(i), once, note, commit, first: i === 0, opening: i === 0 }; await meet(env, { word }); still(env.t); }
+  for (const [i, p] of s.pages.entries()) {
+    const env = { ...frame(fresh.length + i), once, note, commit }, { t, body, perch } = env, key = `st_${id}_${i + 1}`;
+    const text = h('p.tale.en', {}, p.en), tell = async () => { text.classList.add('now'); await sayEn(key); text.classList.remove('now'); };
+    const he = h('button.btn.small', { onclick: () => { he.replaceWith(h('p.tale-he', {}, p.he)); sayHe(key); } }, 'בעברית');
+    body.append(scene(p), text, h('div.row', {}, roundBtn('speaker', 'השמעת העמוד', tell), he));
+    const nextPage = () => new Promise(go => { const b = h('button.btn.go', { onclick: go }, i + 1 < s.pages.length ? 'לעמוד הבא' : 'סוף הסיפור'); body.lastElementChild.append(b); });
+    if (i === 0) { await instruct(together ? 'together' : 'story'); still(t); }
+    if (together) {
+      perch.line.textContent = p.q; perch.tip.textContent = 'שאלה לענות עליה יחד'; const turn = nextPage();
+      await tell(); still(t); sayEn(`${key}_q`); await turn; still(t); continue;
+    }
+    await tell(); still(t);
+    if (!p.ask) { await nextPage(); still(t); continue; }
+    perch.line.textContent = s.say; perch.tuki.classList.add('talk'); await sayEn(`st_${id}_say`); perch.tuki.classList.remove('talk'); still(t);
+    if (!mic) { await nextPage(); still(t); continue; }
+    await speak(env, { id: `st_${id}_say`, en: s.say, alt: nearly(s.say), line: true }, { recall: true });
+  }
+  user.stories[id] = (user.stories[id] ?? 0) + 1;
+  finish(3, () => run(() => story(id, together)), topics, h('p', {}, h('span.en', {}, s.title)));
+}
+
+function finish(stars, again, back, ...extra) {
+  const bye = typeof extra.at(-1) === 'string' ? extra.pop() : 'done', key = bye === 'l_bye' ? 'done' : bye;
+  user.stars += stars; user.rounds++; L.log(user, { rounds: 1 }); save(); S.micOff();
+  show(userBar(['חזרה', back]), h('main', {}, h('div.big-stars', { 'aria-label': `${stars} כוכבים` }, [1, 2, 3].map(i => { const s = img('star'); if (i > stars) s.className = 'off'; return s; })),
+    heading(key), extra, L.stickersLeft(user) > 0 && h('button.btn.sticker-btn', { onclick: () => jungle() }, img('palm-tree'), 'בוחרים מדבקה'), h('div.row', {}, again && h('button.btn.go', { onclick: again }, 'עוד סיבוב'), h('button.btn', { onclick: home }, 'סיום'))));
+  quiet = { ticket, redraw: null }; Cloud.syncNow({ force: true });
+  run(async () => { const t = ticket; if ((bye === 'l_bye' ? await instruct(bye) : await sayHe(key)) !== CUT && t === ticket && L.stickersLeft(user)) sayHe('jg_new'); });
+}
+
+// ---- מחוננים ----
+function giftedMenu() {
+  const g = user.gifted, icons = { analogy: 'ציפור : קן', sentence: 'אם ___ אז', problem: '12 − 4', numbers: '2, 4, 6, ?', shapes: null }, back = L.dueQuestions(user).length;
+  show(userBar(['חזרה', home]), h('main.top', {}, h('h1', {}, 'תרגול לשלב ב'),
+    h('div.row', {}, h('button.btn.go', { onclick: () => run(() => giftedRound(null)) }, 'תרגול מעורב, עם דגש על מה שקשה'),
+      h('button.btn', { onclick: testScreen }, user.test && !user.test.done ? 'המשך המבחן' : 'מבחן לדוגמה'),
+      canPrint && h('button.btn', { onclick: printScreen }, 'מבחן להדפסה')),
+    back > 0 && h('p.again', {}, back === 1 ? 'שאלה אחת מפעם קודמת מחכה לניסיון נוסף.' : `${back} שאלות מפעמים קודמות מחכות לניסיון נוסף.`),
+    h('div.tiles.wide', {}, TYPES.map(t => h('button.tile', { onclick: () => run(() => giftedRound(t.id)) },
+      icons[t.id] ? h('div', { style: 'font-size:34px;height:64px;display:grid;place-items:center', dir: t.id === 'problem' || t.id === 'numbers' ? 'ltr' : 'rtl' }, icons[t.id])
+        : h('div.seq', { style: 'height:64px', html: ['circle', 'square', 'triangle'].map((s, i) => `<span style="width:56px;height:56px">${cellSvg({ shape: s, color: ['red', 'blue', 'yellow'][i], rot: 0, n: 1 })}</span>`).join('') }),
+      t.he, h('small', {}, `רמה ${g[t.id].level} מתוך 3`))))));
+}
+
+async function giftedRound(type) {
+  const plan = L.giftedPlan(user, type), { right, second, line } = await playGifted(plan);
+  finish(L.starsFor(right + second / 2, plan.length), () => run(() => giftedRound(type)), giftedMenu, line);
+}
+async function playGifted(plan, { before = 0, all = plan.length, leave = giftedMenu } = {}) {
+  let right = 0, second = 0, whys = 0;
+  for (const [i, { type: ty, back }] of plan.entries()) {
+    const q = back ?? L.nextQuestion(user, ty), body = h('main.quiz', {}, back && h('p.again', {}, 'השאלה הזאת חזרה אליכם. מנסים שוב!'));
+    const t = show(bar(h('div.progress', {}, h('i', { style: `width:${100 * (before + i) / all}%` })), h('div.me', {}, h('span.num', {}, `${i + 1}/${plan.length}`)), roundBtn('close', 'יציאה', leave)), body);
+    const got = await question(body, q, whys < 2 && Math.random() < 0.35);
+    if (got.asked) whys++;
+    if (got.tries === 1) right++; else if (got.tries === 2) second++;
+    still(t);
+  }
+  return { right, second, line: h('p', {}, `${right} תשובות נכונות מתוך ${plan.length}`, second > 0 && `, ועוד ${second} בניסיון השני`) };
+}
+
+// The question itself, without its options.
+function asked(q) {
+  const type = TYPES.find(t => t.id === q.type), gap = () => h('span.gap', {}, '?');
+  const view = {
+    analogy: () => h('div.pairs', {}, h('span', {}, q.a), h('i', {}, 'קשור אל'), h('span', {}, q.b), ...(q.c ? [h('span', {}, q.c), h('i', {}, 'קשור אל'), gap()] : [])),
+    sentence: () => h('p.text', {}, q.q.replaceAll('___', '______')),
+    problem: () => h('p.text', {}, q.q),
+    numbers: () => h('div.seq', {}, q.seq.map((n, i) => i === q.hole ? gap() : h('span', {}, String(n)))),
+    shapes: () => h('div.seq', {}, q.seq.map((c, i) => i === q.hole ? gap() : h('span', { html: cellSvg(c) }))),
+  }[q.type]();
+  return [h('h1', {}, q.ask ?? type.ask), h('div.q', {}, view)];
+}
+const optsBox = q => 'div.opts' + (['numbers', 'shapes', 'problem'].includes(q.type) ? '.four' : '');
+const optText = (q, o) => typeof o === 'object' ? h('span', { html: cellSvg(o) }) : q.type === 'sentence' ? o : h(q.type === 'analogy' ? 'span' : 'span.num', {}, o);
+
+// Resolves { tries: 1, 2, or 0 when both were wrong; asked: whether "why is this right?" was asked }.
+// Only the first try counts for the level.
+function question(body, q, mayAskWhy) {
+  const order = L.shuffle(q.opts.map((o, i) => ({ o, ok: i === 0 })));
+  return new Promise(done => {
+    let hint = null;
+    const opts = h(optsBox(q), {}, order.map(({ o, ok }) => {
+      const b = h('button.opt', { 'data-ok': String(ok), onclick: () => {
+        if (!hint) { L.rememberAnswer(user, q, ok); save(); }
+        if (!ok) { b.classList.add('wrong'); b.disabled = true; }
+        if (!ok && !hint) { hint = h('div.why.hint', { 'aria-live': 'polite' }, h('div', {}, h('b', {}, 'כמעט! הנה רמז:'), h('p', {}, ...mathText(q.hint)), h('p', {}, 'נסו שוב.'))); body.append(hint); hint.scrollIntoView({ block: 'nearest' }); return; }
+        for (const x of opts.children) { x.disabled = true; if (x.dataset.ok === 'true') x.classList.add('right'); }
+        const tries = !ok ? 0 : hint ? 2 : 1, ask = tries === 1 && mayAskWhy && !!q.whyNot; hint?.remove();
+        const next = h('button.btn.go', { onclick: () => done({ tries, asked: ask }) }, 'הבא');
+        const explain = title => { const box = h('div.why', { 'aria-live': 'polite' }, h('div', {}, h('b', {}, title), h('p', {}, ...mathText(q.why))), next); body.append(box); next.focus({ preventScroll: true }); next.scrollIntoView({ block: 'nearest' }); };
+        if (!ask) return explain(ok ? 'נכון!' : 'לא הפעם. ככה פותרים:');
+        const box = h('div.why.reasons', { 'aria-live': 'polite' }, h('b', {}, 'נכון! ולמה זו התשובה?'), L.shuffle([true, false]).map(good =>
+          h('button.opt', { 'data-why': String(good), onclick: () => { box.remove(); explain(good ? 'בדיוק! זו הסיבה:' : 'התשובה נכונה, אבל הסיבה אחרת:'); } }, h('span', {}, ...mathText(good ? q.why : q.whyNot)))));
+        body.append(box); box.scrollIntoView({ block: 'nearest' });
+      } }, optText(q, o));
+      return b;
+    }));
+    body.append(...asked(q), opts);
+  });
+}
+
+// ---- the practice test: timed sections, no hints, and a summary at the end ----
+const typeName = id => TYPES.find(t => t.id === id).he;
+const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const testBar = back => userBar(['חזרה', back]);
+
+// Before the test and between its sections.
+function testScreen() {
+  const last = user.test;
+  if (last && !last.done && last.begun) return testPart();
+  const fresh = !last || last.done, n = fresh ? 0 : last.part, minutes = fresh ? state.settings.testMinutes : last.minutes;
+  const start = () => { if (fresh) user.test = L.newTest(user, minutes); user.test.begun = true; save(); testPart(); };
+  show(testBar(giftedMenu), h('main', {},
+    h('h1', {}, n ? `סיימתם פרק! הפרק הבא: ${typeName(last.parts[n].type)}` : 'מבחן לדוגמה'),
+    h('div.panel.test-info', {}, n ? h('p', {}, `פרק ${n + 1} מתוך ${TYPES.length}. ${L.TEST_SIZE} שאלות, ${minutes} דקות. אפשר לנוח רגע לפני שמתחילים.`) : [
+      h('p', {}, `חמישה פרקים, ובכל פרק ${L.TEST_SIZE} שאלות ו־${minutes} דקות.`),
+      h('p', {}, 'אין רמזים. את התשובות רואים רק בסוף.'),
+      h('p', {}, 'לא יודעים? מנחשים וממשיכים. אם נשאר זמן, חוזרים לשאלות הקשות.')]),
+    h('button.btn.go', { onclick: start }, n ? 'מתחילים את הפרק' : 'מתחילים'),
+    fresh && last && h('button.link', { onclick: () => testSummary(false) }, 'התוצאות של המבחן האחרון')));
+}
+
+// The same kind of test on paper, as in the real one, with answers for a parent on the last pages.
+const canPrint = !window.tukiAndroid;    // Android's page view has no printing
+function printScreen() {
+  const minutes = state.settings.testMinutes, test = L.newTest(user, minutes);
+  show(testBar(giftedMenu), h('main', {}, h('h1', {}, 'מבחן להדפסה'),
+    h('div.panel.test-info', {}, h('p', {}, `חמישה פרקים, ובכל פרק ${L.TEST_SIZE} שאלות ו־${minutes} דקות. משחירים את התשובה בעיפרון.`),
+      h('p', {}, 'להורים: דפי התשובות וההסברים מודפסים בסוף. הוציאו אותם לפני שמתחילים.'),
+      h('p', {}, 'כל הדפסה מכינה מבחן אחר.')),
+    h('button.btn.go', { onclick: () => { L.printedTest(user, test); save(); window.print(); } }, 'הדפסה')),
+    paper({ h, asked, optText, mathText }, test, user.name));
+}
+
+function testPart() {
+  const test = user.test, part = test.parts[test.part], time = h('span.num'), left = h('div.me.clock', { role: 'timer' }, time);
+  let at = Math.max(0, part.qs.findIndex(x => x.pick === null)), before = performance.now(), saved = part.left;
+  const body = h('main.quiz.test'), strip = h('div.strip', { 'aria-label': 'שאלות' });
+  const leave = () => { save(); giftedMenu(); };
+  const t = show(bar(left, strip, roundBtn('close', 'הפסקה', leave)), body);
+  const tell = () => { time.textContent = clock(Math.max(0, Math.ceil(part.left))); left.classList.toggle('late', part.left <= 60); };
+  const end = timeUp => {
+    clearInterval(tick); test.part++; test.begun = false;
+    if (test.part < test.parts.length) { save(); testScreen(); if (timeUp) document.querySelector('.test-info')?.prepend(h('p', {}, h('b', {}, 'הזמן של הפרק הקודם נגמר.'))); return; }
+    L.finishTest(user, test); user.stars += 3; user.rounds++; L.log(user, { rounds: 1 }); save(); testSummary(true);
+  };
+  // A step is never longer than two seconds, so a computer that went to sleep doesn't use up the child's time.
+  const tick = setInterval(() => {
+    if (t !== ticket) return clearInterval(tick);
+    const now = performance.now(); part.left -= Math.min(2, (now - before) / 1000); before = now; tell();
+    if (saved - part.left > 10) { saved = part.left; save(); }
+    if (part.left <= 0) end(true);
+  }, 250);
+  const draw = () => {
+    const x = part.qs[at], blank = part.qs.filter(y => y.pick === null).length;
+    strip.replaceChildren(...part.qs.map((y, i) => h('button.num', { 'aria-label': `שאלה ${i + 1}`, 'aria-current': i === at ? 'true' : null, class: y.pick === null ? null : 'done', onclick: () => { at = i; draw(); } }, String(i + 1))));
+    const opts = h(optsBox(x.q), {}, x.order.map(o => h('button.opt', { 'aria-pressed': String(x.pick === o), 'data-ok': String(o === 0), onclick: () => { x.pick = o; save(); draw(); } }, optText(x.q, x.q.opts[o]))));
+    const last = at === part.qs.length - 1, stop = h('button.btn' + (last || !blank ? '.go' : ''), { onclick: () => {
+      if (!blank) return end(false);
+      nav.replaceChildren(h('span', {}, blank === 1 ? 'נשארה שאלה אחת בלי תשובה. כדאי לנחש.' : `נשארו ${blank} שאלות בלי תשובה. כדאי לנחש.`),
+        h('button.btn.go', { onclick: () => { at = part.qs.findIndex(y => y.pick === null); draw(); } }, 'חוזרים לענות'), h('button.link', { onclick: () => end(false) }, 'מסיימים בכל זאת'));
+    } }, 'סיום הפרק');
+    const nav = h('div.row.nav', {}, h('button.btn', { disabled: at === 0, onclick: () => { at--; draw(); } }, 'הקודמת'), !last && h('button.btn' + (blank ? '.go' : ''), { onclick: () => { at++; draw(); } }, 'הבאה'), (last || !blank) && stop);
+    body.replaceChildren(...asked(x.q), opts, nav);
+  };
+  tell(); draw();
+}
+
+function testSummary(justDone) {
+  const test = user.test, sum = user.tests.at(-1), all = L.testTotal(sum), wrong = test.parts.flatMap(p => p.qs).filter(x => x.pick !== 0);
+  show(testBar(giftedMenu), h('main.top', {}, h('h1', {}, justDone ? 'כל הכבוד! סיימתם מבחן שלם' : 'התוצאות של המבחן האחרון'),
+    h('div.panel', {}, testTable(sum), h('p', {}, h('b', {}, `ביחד: ${all.right} תשובות נכונות מתוך ${all.of}`)), h('p.soft', {}, 'זה תרגול בלבד. התוצאה לא אומרת מה יהיה הציון במבחן האמיתי.')),
+    h('div.row', {}, wrong.length > 0 && h('button.btn.go', { onclick: () => testReview(wrong, 0) }, 'לומדים מהשאלות שלא הצליחו'), h('button.btn', { onclick: giftedMenu }, 'סיום'))));
+}
+const testTable = sum => h('table', {}, h('tr', {}, h('th', {}, 'סוג השאלות'), h('th', {}, 'נכונות'), h('th', {}, 'בלי תשובה'), h('th', {}, 'זמן')),
+  TYPES.filter(t => sum.types[t.id]).map(t => { const x = sum.types[t.id]; return h('tr', {}, h('td', {}, t.he), h('td', {}, `${x.right} מתוך ${x.of}`), h('td', {}, String(x.blank)), h('td', {}, h('span.num', {}, clock(x.seconds)))); }));
+
+function testReview(list, i) {
+  const x = list[i], next = i + 1 < list.length;
+  show(bar(h('div.progress', {}, h('i', { style: `width:${100 * i / list.length}%` })), h('div.me', {}, h('span.num', {}, `${i + 1}/${list.length}`)), roundBtn('close', 'יציאה', () => testSummary(false))),
+    h('main.quiz', {}, ...asked(x.q), h(optsBox(x.q), {}, x.order.map(o => h('button.opt' + (o === 0 ? '.right' : o === x.pick ? '.wrong' : ''), { disabled: true }, optText(x.q, x.q.opts[o])))),
+      h('div.why', {}, h('div', {}, h('b', {}, 'ככה פותרים:'), h('p', {}, ...mathText(x.q.why))), h('button.btn.go', { onclick: () => next ? testReview(list, i + 1) : testSummary(false) }, next ? 'הבא' : 'סיום'))));
+}
+
+// Keeps sums such as 7 + 5 = 12 in left-to-right order inside a Hebrew sentence.
+const mathText = s => s.split(/(\d+(?: [+−=] \d+)+)/).map((p, i) => i % 2 ? h('span.num', {}, p) : p);
+
+const hebrew = hebrewSection({ h, show, bar, userBar, picture, scene, roundBtn, makePerch, micButton, still, sleep, run, finish, save, home, heading, choice, shake, img, user: () => user, state: () => state });
+
+const jungle = jungleScreen({ h, img, show, userBar, home, heading, cap, save, calm, user: () => user });
+
+// ---- parents ----
+function gate(next) {
+  const a = 12 + Math.floor(Math.random() * 7), b = 6 + Math.floor(Math.random() * 4);
+  const inp = h('input', { type: 'text', inputmode: 'numeric', id: 'gate', autocomplete: 'off' }), msg = h('p', { role: 'alert' });
+  const go = () => { if (+inp.value === a * b) next(); else { msg.textContent = 'התשובה לא נכונה. נסו שוב.'; inp.select(); } };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  show(h('main', {}, h('h1', {}, 'שאלה למבוגרים'), h('label.row', { for: 'gate' }, h('span.num', { style: 'font-size:30px' }, `${a} × ${b} =`), inp), msg, h('div.row', {}, h('button.btn.go', { onclick: go }, 'כניסה'), h('button.link', { onclick: usersScreen }, 'חזרה'))));
+  inp.focus();
+}
+
+// The practice log of one child, a week at a time. After a new week starts, last week stays in front until there is something new to show.
+const inside = n => n === 1 ? 'פעם אחת' : `${n} פעמים`;
+function weekBox(u) {
+  const box = h('div.week');
+  const draw = back => {
+    const w = L.week(u, back), s = w.sum, now = Date.now(), min = x => Math.max(1, Math.round((x ?? 0) / 60)), date = t => new Date(t).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' });
+    const names = ids => h('span.en', {}, ids.slice(0, 12).map(id => cap(WORD[id].en)).join(', ') + (ids.length > 12 ? '…' : ''));
+    box.replaceChildren(
+      h('div.row', {}, h('b', {}, back === 0 ? 'השבוע' : back === 1 ? 'השבוע שעבר' : `השבוע של ${date(w.from)}`),
+        L.hasWeek(u, back) && h('button.link', { onclick: () => draw(back + 1) }, 'שבוע קודם'), back > 0 && h('button.link', { onclick: () => draw(back - 1) }, 'שבוע הבא')),
+      h('ol.days', {}, w.days.map((d, i) => { const on = d.sec || d.rounds || d.q || d.said; return h('li' + (on ? '.on' : ''), { 'aria-label': `${date(d.at)}: ${on ? `${min(d.sec)} דקות` : d.at > now ? 'עוד לא היה' : 'בלי תרגול'}` }, h('span', {}, `${'אבגדהוש'[i]}׳`), h('b', {}, on ? String(min(d.sec)) : ''), h('small', {}, on ? 'דק׳' : '')); })),
+      ...(!w.practised ? [h('p.soft', {}, Object.keys(u.days).length ? 'לא היה תרגול בשבוע הזה.' : 'היומן מתחיל עכשיו. ימים קודמים לא נרשמו.')] : [
+        h('p', {}, `תרגול ב${w.practised === 1 ? 'יום אחד' : `-${w.practised} ימים`}, ${min(s.sec) === 1 ? 'דקה אחת' : `${min(s.sec)} דקות`} ביחד. `, [s.said && `דיברו באנגלית ${inside(s.said)}`, s.read && `קראו בקול בעברית ${inside(s.read)}`, s.q && `ענו נכון על ${s.ok ?? 0} מתוך ${s.q} שאלות מחוננים`].filter(Boolean).join(', '), (s.said || s.read || s.q) ? '.' : ''),
+        w.fresh.length > 0 && h('p', {}, `מילים חדשות באנגלית (${w.fresh.length}): `, names(w.fresh)),
+        w.hard.length > 0 && h('p', {}, `כדאי לחזור יחד על (${w.hard.length}): `, names(w.hard))].filter(Boolean)));
+  };
+  draw(!L.week(u).practised && L.week(u, 1).practised ? 1 : 0);
+  return box;
+}
+
+let cloudBox = () => {};
+const PROBLEMS = { offline: 'אין כרגע חיבור לאינטרנט. ההתקדמות שמורה במכשיר, ותתעדכן כשיהיה חיבור.', signin: 'צריך להתחבר שוב לחשבון Google. ההתקדמות שמורה במכשיר.', denied: 'ההתחברות לא הושלמה. כדי לשמור בחשבון צריך לאשר לאפליקציה את התיקייה שלה ב-Google Drive.',
+  locked: 'המחשב עוד לא פתח את ההתחברות השמורה. אם מופיעה שאלה על סיסמת המחשב, ענו עליה. אם סירבתם, סגרו את טוקי טוק ופתחו שוב. ההתקדמות שמורה במכשיר.',
+  newer: 'במכשיר אחר יש גרסה חדשה יותר של טוקי טוק. ההתקדמות משם תגיע אחרי שהמכשיר הזה יתעדכן.', other: 'העדכון לא הצליח הפעם. ההתקדמות שמורה במכשיר, וננסה שוב.' };
+function cloudPanel() {
+  const c = Cloud.info; if (!c.offered) return [];
+  const problem = c.problem && h('p', { role: 'status' }, PROBLEMS[c.problem] ?? PROBLEMS.other), signIn = name => h('button.btn.small', { onclick: () => Cloud.signIn() }, name);
+  if (c.waiting) return [h('b', {}, 'שמירה בחשבון Google'), h('div.row', { role: 'status' }, 'הדפדפן נפתח. השלימו שם את ההתחברות וחזרו לכאן.', h('button.link', { onclick: () => Cloud.cancel() }, 'ביטול'))];
+  if (!c.signedIn) return [h('b', {}, 'שמירה בחשבון Google'), h('p', {}, 'לא חובה. אחרי התחברות, ההתקדמות נשמרת גם בתיקייה נסתרת ב-Google Drive שלכם, ומתעדכנת בכל מכשיר שמחובר לאותו חשבון. נשמרים שמות הילדים וההתקדמות שלהם. הקלטות לא נשמרות.'), problem, h('div.row', {}, signIn('התחברות עם Google'))];
+  return [h('b', {}, 'שמירה בחשבון Google'), h('p', {}, 'מחובר', c.email && [': ', h('span.en', {}, c.email)], '. ', c.busy ? 'מעדכן…' : c.at ? `עודכן בשעה ${new Date(c.at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}.` : ''), problem,
+    h('p', {}, 'מחיקת משתמש כאן לא מוחקת אותו במכשירים אחרים.'),
+    h('div.row', {}, c.problem === 'signin' ? signIn('התחברות מחדש') : h('button.btn.small', { disabled: c.busy, onclick: () => Cloud.syncNow({ force: true }) }, 'עדכון עכשיו'), h('button.link', { onclick: () => Cloud.signOut() }, 'התנתקות במכשיר הזה'))];
+}
+// New versions of the pages arrive by themselves (electron/update.js, Update.java). This box shows the parents what is going on.
+function updateBox() {
+  if (!window.tukiUpdate) return null;
+  const box = h('section.panel.update'); let last = '';
+  const draw = () => {
+    const text = window.tukiUpdate.status(); if (text === last) return; last = text;
+    const u = JSON.parse(text), num = v => h('span.num', {}, v);
+    box.replaceChildren(...[h('b', {}, 'עדכונים'),
+      u.next ? h('p', { role: 'status' }, 'גרסה ', num(u.next), ' מוכנה. היא תיפתח בפעם הבאה שפותחים את טוקי טוק.')
+        : h('p', { role: 'status' }, 'גרסה ', num(u.version), '. ', u.busy ? 'מחפש עדכון…' : u.problem === 'offline' ? 'לא הצלחנו להתחבר כדי לחפש עדכון. ננסה שוב.' : u.problem ? 'העדכון לא הצליח הפעם. הגרסה הזאת ממשיכה לעבוד, וננסה שוב.' : u.checked && !u.big ? 'אין גרסה חדשה יותר.' : ''),
+      u.big && h('p', {}, 'יש גרסה חדשה, ', num(u.big), ', שצריך להוריד ולהתקין. מתקינים אותה מעל הקיימת, בלי להסיר, וההתקדמות נשמרת.'),
+      h('div.row', {}, u.next ? h('button.btn.small', { onclick: () => window.tukiUpdate.apply() }, 'לפתוח אותה עכשיו') : h('button.btn.small', { disabled: u.busy, onclick: () => { window.tukiUpdate.check(); setTimeout(draw, 150); } }, 'חיפוש עדכון'),
+        u.big && h('button.btn.small', { onclick: () => window.tukiUpdate.open() }, 'לדף ההורדה'))].filter(Boolean));
+  };
+  draw(); const t = setInterval(() => { if (box.isConnected) draw(); else clearInterval(t); }, 1000);
+  return box;
+}
+function parents(message = '') {
+  const engineNote = h('p.soft', { role: 'status' });
+  const count = (u, s) => Object.keys(u.words).filter(id => WORD[id] && L.wordState(u, id) === s);
+  const file = h('input', { type: 'file', accept: '.json', hidden: true, onchange: async e => {
+    try { const s = L.readState(await e.target.files[0].text()); const have = new Set(s.users.map(u => u.id)); Cloud.startOver(); state = { ...s, users: [...s.users, ...state.users.filter(u => !have.has(u.id))] }; save(); S.useEngine(state.settings.engine); parents('הגיבוי נטען.'); }
+    catch { parents('הקובץ הזה הוא לא גיבוי של האפליקציה.'); } } });
+  const backup = () => { if (window.tukiBackup) return window.tukiBackup.save(JSON.stringify(state)); const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(state)], { type: 'application/json' })), download: 'tuki-backup.json' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+  const cloud = h('section.panel.cloud'); cloudBox = () => { if (cloud.isConnected) cloud.replaceChildren(...cloudPanel()); };
+  show(bar(h('h2.me', {}, 'אזור ההורים'), h('div.grow'), h('button.btn.small', { onclick: usersScreen, 'data-back': true }, 'יציאה')), h('main.top.parents', {},
+    message && h('p', { role: 'status' }, message),
+    Cloud.twins().map(([a, b]) => h('section.panel', {}, h('div.row', {}, h('span', {}, `יש שני משתמשים בשם ${a.name}. אם זה אותו ילד, אפשר לאחד אותם: הכוכבים מתחברים, ושום דבר לא נמחק.`), h('button.btn.small', { onclick: () => { Cloud.join(a.id, b.id); parents('המשתמשים אוחדו.'); } }, 'איחוד')))),
+    state.users.map(u => {
+      const hard = count(u, 'hard'), del = h('button.link', { onclick: () => del.replaceWith(h('span.row', {}, `למחוק את ${u.name} ואת כל ההתקדמות?`, h('button.btn.small.danger', { onclick: () => { state.users = state.users.filter(x => x !== u); save(); parents(); } }, 'מחיקה'), h('button.link', { onclick: () => parents() }, 'ביטול'))) }, 'מחיקת משתמש');
+      return h('section.panel', {}, h('div.row', {}, h('div.me', {}, img(u.avatar), u.name), h('span', {}, `${u.rounds} סיבובים, ${u.stars} כוכבים`), h('div.grow', { style: 'flex:1' }), del), weekBox(u),
+        h('p', {}, `אנגלית: ${count(u, 'known').length} מילים ידועות, ${count(u, 'recognised').length} מזוהות בתמונה, ${count(u, 'learning').length} בלמידה, ${hard.length} קשות להגייה`, hard.length > 0 && ': ', hard.length > 0 && h('span.en', {}, hard.map(id => cap(WORD[id].en)).join(', '))),
+        h('p', {}, 'מילה נחשבת ידועה אחרי שנאמרה מהזיכרון, בלי לשמוע אותה קודם, בשני ימים שונים. לזה צריך מיקרופון.'),
+        h('p', {}, `סיפורים: ${Object.keys(u.stories).filter(id => STORIES[id]).length} מתוך ${Object.keys(STORIES).length}. שיעורים: ${Object.keys(u.lessons).filter(id => LESSONS[id]).length} מתוך ${Object.keys(LESSONS).length}`),
+        h('p', {}, `קריאה בעברית: ${[['l', 'אותיות'], ['s', 'צירופים'], ['w', 'מילים'], ['r', 'סיפורים']].map(([k, name]) => `${Object.keys(u.he).filter(x => x.startsWith(`${k}:`)).length} ${name}`).join(', ')}`),
+        h('table', {}, h('tr', {}, h('th', {}, 'מחוננים'), h('th', {}, 'רמה'), h('th', {}, 'תשובות נכונות')), TYPES.map(t => { const g = u.gifted[t.id]; return h('tr', {}, h('td', {}, t.he), h('td', {}, String(g.level)), h('td', {}, g.total ? `${g.right} מתוך ${g.total}` : 'עוד לא תורגל')); })),
+        u.tests.length > 0 && h('details', {}, h('summary', {}, `מבחנים לדוגמה: ${u.tests.length}`), h('table', {}, h('tr', {}, h('th', {}, 'תאריך'), h('th', {}, 'ביחד'), TYPES.map(t => h('th', {}, t.he))),
+          [...u.tests].reverse().map(x => { const all = L.testTotal(x); return h('tr', {}, h('td', {}, new Date(x.at).toLocaleDateString('he-IL')), h('td', {}, `${all.right} מתוך ${all.of}`), TYPES.map(t => h('td', {}, x.types[t.id] ? String(x.types[t.id].right) : ''))); }))));
+    }),
+    cloud, updateBox(),
+    h('div.panel', {}, h('label.check', {}, h('input', { type: 'checkbox', checked: state.settings.check, onchange: e => { state.settings.check = e.target.checked; save(); parents(); } }), 'לבדוק אם המילה נאמרה נכון. בלי הבדיקה הילדים רק מקליטים, והאפליקציה תמיד מעודדת.'),
+      h('label.check', {}, h('input', { type: 'checkbox', name: 'auto', checked: state.settings.auto, onchange: e => { state.settings.auto = e.target.checked; save(); } }), 'לדבר בלי ללחוץ על המיקרופון. האפליקציה מתחילה להקשיב לבד כשתור הילדים לדבר. מתאים לחדר שקט.'),
+      h('fieldset.engines', { disabled: !state.settings.check }, h('legend', {}, 'מנוע זיהוי הדיבור'), ENGINES.map(e => h('label.check', {},
+        h('input', { type: 'radio', name: 'engine', value: e.id, checked: state.settings.engine === e.id, onchange: async () => {
+          state.settings.engine = e.id; save(); S.useEngine(e.id); engineNote.textContent = 'טוען…';
+          const ok = await S.engineWorks().catch(() => false);
+          if (state.settings.engine === e.id) engineNote.textContent = ok ? 'מוכן לשימוש.' : 'המנוע הזה לא נפתח במכשיר הזה, ולכן ייעשה שימוש ב-Vosk.';
+        } }), h('span', {}, h('span.num', {}, e.name), `: ${e.he}`))), engineNote),
+      h('label.check', {}, h('select', { name: 'testMinutes', onchange: e => { state.settings.testMinutes = +e.target.value; save(); } }, [8, 10, 12, 14, 16, 20].map(n => h('option', { value: String(n), selected: n === state.settings.testMinutes }, `${n} דקות`))), 'לכל פרק במבחן לדוגמה. משרד החינוך פרסם רק את האורך הכולל, 70 דקות, ולכן ההתחלה היא 14 דקות לפרק.'),
+      h('div.row', {}, h('button.btn.small', { onclick: () => editUser(() => parents()) }, 'הוספת משתמש'), h('button.btn.small', { onclick: backup }, 'שמירת גיבוי'), h('button.btn.small', { onclick: () => file.click() }, 'פתיחת גיבוי'), file))));
+  cloudBox(); calm(parents);
+}
+
+// Android's back button does what the screen's own way back does. Returns false on the first screen, and the app then closes.
+window.tukiBack = () => { const b = document.querySelector('[data-back]') ?? [...document.querySelectorAll('button')].find(x => x.textContent === 'חזרה' || x.textContent === 'ביטול'); if (!b) return false; b.click(); return true; };
+// The app was left in the middle: no sound and no recording go on behind another app.
+document.addEventListener('visibilitychange', () => { if (document.hidden) { hush(); S.stopRecording(); } });
+
+// Counts the time of practice for the parents' log: not on the first screens, and not after two minutes without a sign of the child.
+let touched = 0, counted = performance.now(), unsaved = 0;
+for (const e of ['pointerdown', 'keydown']) document.addEventListener(e, () => { touched = performance.now(); }, true);
+setInterval(() => {
+  const now = performance.now(), sec = Math.round(Math.min(10000, now - counted) / 1000); counted = now;   // a computer that slept adds nothing
+  if (!user || document.hidden || quiet?.ticket === ticket || now - touched > 120000) return;
+  L.log(user, { sec }); if ((unsaved += sec) >= 30) { unsaved = 0; save(); }
+}, 5000);
+
+await initSound();
+// An older app must not save over progress from a newer one, so it stops here.
+if (loadProblem === 'newer') show(h('main', {}, h('div.pic', { style: 'height:240px' }, img('tuki')), h('h1', {}, 'ההתקדמות נשמרה בגרסה חדשה יותר של טוקי טוק'), h('p', {}, 'שום דבר לא נמחק. טוקי טוק מוריד עכשיו את הגרסה החדשה. השאירו אותו פתוח דקה עם חיבור לאינטרנט, סגרו ופתחו שוב. אם זה לא עוזר, התקינו את הגרסה החדשה.')));
+else {
+  usersScreen();
+  Cloud.start({
+    state: () => state, save, calm: () => quiet?.ticket === ticket, told: () => cloudBox(),
+    changed: () => { if (user && !state.users.includes(user)) user = state.users.find(u => u.name.trim() === user.name.trim()) ?? null; quiet.redraw?.(); },
+  });
+}
+// The first screen is up, so a new version that was just downloaded is kept (see electron/update.js).
+window.tukiUpdate?.ready();
