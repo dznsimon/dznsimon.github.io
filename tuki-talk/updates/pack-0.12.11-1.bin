@@ -1,0 +1,1054 @@
+/* Paper jungle: every surface is a sheet of cut paper with a slightly uneven edge and a soft shadow. */
+@font-face { font-family: 'Secular One'; src: url(fonts/secular-one-hebrew-400-normal.woff2); unicode-range: U+0590-05FF, U+FB1D-FB4F; }
+@font-face { font-family: 'Secular One'; src: url(fonts/secular-one-latin-400-normal.woff2); unicode-range: U+0000-00FF, U+2010-2027, U+2212; }
+@font-face { font-family: 'Noto Sans Hebrew'; src: url(fonts/noto-sans-hebrew-hebrew-600-normal.woff2); font-weight: 600; }
+@font-face { font-family: Andika; src: url(fonts/andika-latin-700-normal.woff2); font-weight: 700; }
+:root {
+  --ink: #17211F; --soft: #4A5A50; --paper: #FFF9EC; --red: #D93725; --blue: #1C3F94; --leaf: #17735A; --leaf-l: #C5E8A0; --sun: #FFC83A; --rose: #FFC9BC;
+  --cut: polygon(0 5px, 34% 2px, 100% 0, calc(100% - 4px) calc(100% - 5px), 58% calc(100% - 1px), 5px 100%);
+  --cut2: polygon(4px 0, 62% 4px, calc(100% - 3px) 1px, 100% calc(100% - 2px), 40% calc(100% - 5px), 0 calc(100% - 1px));
+  --shadow: drop-shadow(0 4px 3px rgb(4 36 31 / .38));
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; } html { overflow-x: clip; } body { overflow-x: clip; }
+body { font-family: 'Secular One', 'Segoe UI', Arial, sans-serif; font-synthesis: none; color: var(--ink); font-size: 24px; line-height: 1.35; background: #FFD15C; user-select: none; }
+#scene, #scene::before, #scene::after { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+#scene { background: url(img/grain.png), url(img/scene.svg) center / 100% 100% no-repeat; }
+#scene::before, #scene::after { content: ''; width: 190px; background: url(img/corner-high.svg) left top / 134px no-repeat, url(img/corner-low.svg) left bottom / 184px no-repeat; }
+#scene::before { right: auto; } #scene::after { left: auto; transform: scaleX(-1); }
+#app { min-height: 100%; display: flex; flex-direction: column; max-width: 1240px; margin: 0 auto; padding: 16px 60px 22px; }
+main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: min(20px, 2.2vh); }
+main.top { justify-content: flex-start; gap: 24px; }
+main.high { justify-content: flex-start; gap: 0; }
+h1 { font-size: clamp(28px, 5vh, 54px); font-weight: 400; margin: 0; line-height: 1.15; text-align: center; text-wrap: balance; }
+h2 { font-size: 34px; font-weight: 400; margin: 0; }
+b, th { font-weight: 400; } p { margin: 0; }
+.en { font-family: Andika, sans-serif; font-weight: 700; direction: ltr; unicode-bidi: isolate; }
+.num { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; }
+button:focus-visible, input:focus-visible { outline: 4px solid var(--ink); outline-offset: 4px; border-radius: 6px; }
+button:disabled { cursor: default; }
+
+/* a sheet of paper behind the content */
+.btn, .me, .stars, .bubble, .user, .section, .tile, .pick, .q, .opt, .why, .panel { position: relative; isolation: isolate; filter: var(--shadow); --sheet: var(--paper); }
+:is(.btn, .me, .stars, .bubble, .user, .section, .tile, .pick, .q, .opt, .why, .panel)::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url(img/grain.png), var(--sheet); clip-path: var(--cut); }
+:is(.btn, .user, .section, .tile, .pick, .opt):nth-child(even)::before { clip-path: var(--cut2); }
+:is(.btn, .user, .section, .tile, .pick, .opt) { transition: transform .12s; }
+:is(.btn, .user, .tile, .pick, .opt):hover:not(:disabled) { transform: translateY(-3px) rotate(-.6deg); }
+:is(.btn, .user, .tile, .pick, .opt, .section):active:not(:disabled) { transform: translateY(2px); filter: drop-shadow(0 1px 1px rgb(4 36 31 / .5)); }
+
+.btn { padding: 12px 30px; font-size: 30px; min-height: 68px; }
+.btn.go { --sheet: var(--leaf); color: #fff; }
+.btn.go:disabled { opacity: .5; }
+.btn.small { font-size: 22px; min-height: 54px; padding: 6px 22px; }
+.btn.danger { --sheet: var(--red); color: #fff; }
+.hear { display: flex; align-items: center; gap: 12px; } .hear svg { width: 36px; display: block; }
+.link { text-decoration: underline; text-underline-offset: 5px; font-size: 22px; padding: 12px; }
+.bar { display: flex; align-items: center; gap: 16px; min-height: 60px; position: relative; z-index: 2; }
+.bar .grow { flex: 1; }
+.me, .stars { display: flex; align-items: center; gap: 10px; font-size: 26px; padding: 5px 18px; min-height: 54px; }
+.me img { width: 42px; height: 42px; } .stars img { width: 34px; }
+.ask { display: flex; align-items: center; gap: 16px; justify-content: center; }
+.round { width: 60px; height: 60px; border-radius: 50%; background: var(--paper); display: grid; place-items: center; flex: none; filter: var(--shadow); }
+.round svg { width: 32px; height: 32px; }
+.progress { flex: 1; height: 22px; border-radius: 11px; background: var(--paper); overflow: hidden; border: 4px solid var(--paper); filter: var(--shadow); }
+.progress i { display: block; height: 100%; border-radius: 8px; background: var(--red); transition: width .35s; }
+
+/* Tuki on the long branch */
+.branch { position: relative; height: clamp(170px, 31vh, 260px); width: 100%; margin-top: -40px; flex: none; }
+.branch::before { content: ''; position: absolute; left: 50%; bottom: 0; width: 100vw; height: 66px; transform: translateX(-50%); background: url(img/branch.svg) center / 100% 100% no-repeat; }
+.branch .tuki { position: absolute; left: calc(50% - 20px); bottom: -34px; height: calc(100% + 22px); } .branch .tuki img { height: 100%; }
+.branch .bubble { position: absolute; right: calc(50% + 40px); bottom: 80px; display: flex; align-items: center; gap: 14px; max-width: 46%; }
+.bubble { padding: 12px 22px; font-size: clamp(24px, 3.3vh, 34px); line-height: 1.25; text-align: center; }
+.bubble::after { content: ''; position: absolute; z-index: -1; width: 34px; height: 30px; background: var(--sheet); clip-path: polygon(0 0, 100% 0, 78% 100%); }
+.branch .bubble::after { right: -22px; bottom: 26px; clip-path: polygon(0 0, 100% 60%, 0 100%); }
+.bubble.good { --sheet: var(--leaf-l); }
+
+.users { display: flex; flex-wrap: wrap; gap: 26px; justify-content: center; padding-top: 44px; }
+.user { width: 200px; padding: 20px 14px 14px; font-size: 32px; display: grid; justify-items: center; gap: 8px; overflow-wrap: anywhere; }
+.user img { width: 116px; height: 116px; }
+
+.sections { display: grid; grid-template-columns: repeat(3, 1fr); gap: 34px; width: 100%; max-width: 1180px; padding-top: 34px; flex: 1; max-height: 440px; }
+.section { padding: 14px 26px 20px; color: #fff; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; align-items: center; min-height: 270px; transform-origin: 50% -40px; }
+.section b { font-size: clamp(56px, 6.4vw, 88px); line-height: 1.1; }
+.section span { font-size: 28px; }
+.section img { height: min(20vh, 170px); }
+.section::after { content: ''; position: absolute; z-index: -2; top: -58px; height: 68px; left: 18%; right: 18%; border: solid #5C2F14; border-width: 0 7px; }
+.section:hover { transform: rotate(-1deg); }
+.section.english { --sheet: var(--red); } .section.gifted { --sheet: var(--blue); } .section.hebrew { --sheet: var(--leaf); }
+.hi { color: var(--ink); font-size: min(8.4vh, 66px); line-height: 1.2; padding: 4px 36px 10px; background: var(--paper); border-radius: 50%; position: relative; filter: var(--shadow); }
+.hi::after { content: ''; position: absolute; left: 24%; bottom: -16px; width: 34px; height: 30px; background: var(--paper); clip-path: polygon(0 0, 100% 20%, 10% 100%); }
+
+.tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; width: 100%; }
+.tile { width: 238px; padding: 18px 18px 14px; display: grid; justify-items: center; gap: 8px; font-size: 32px; line-height: 1.15; align-content: center; }
+.tile .pic { width: min(116px, 14vh); height: min(116px, 14vh); }
+.tiles.wide .tile { width: 310px; font-size: 34px; }
+.tile small { font-size: 23px; color: var(--soft); }
+.meter { width: 100%; height: 14px; border-radius: 7px; background: #E4DCC6; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--leaf); }
+
+.pic { display: grid; place-items: center; }
+.pic img, .pic svg { width: 100%; height: 100%; }
+.pic img, .pic svg, .user img, .avatars img { filter: url(#cut); }
+
+/* an English activity: the task in the middle, Tuki beside it */
+.stage { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 26px; margin-left: -30px; }
+.perch { align-self: end; display: grid; justify-items: center; margin-bottom: 13vh; position: relative; }
+.perch .bubble { min-width: 236px; margin-bottom: 22px; }
+.perch .bubble:not(:has(.line:not(:empty), .tip:not(:empty))) { visibility: hidden; }
+.perch .bubble::after { left: 50%; bottom: -24px; }
+.perch .line { font-size: 32px; } .perch .line:not(:empty) + .tip:not(:empty) { margin-top: 8px; font-size: 24px; color: var(--soft); }
+.tuki img { display: block; } .perch .tuki { transform: scaleX(-1); z-index: 1; } .perch .tuki img { height: min(37vh, 320px); }
+.tuki img + img { display: none; } .tuki.talk img { display: none; } .tuki.talk img + img { display: block; animation: beak .32s steps(1) infinite; }
+@keyframes beak { 50% { content: url(img/tuki.svg); } }
+.twig { position: absolute; bottom: calc(min(37vh, 320px) * .213 - 50px); left: 0; width: 100%; height: 66px; }
+.twig::before { content: ''; position: absolute; inset: 0 0 0 calc((1240px - max(1240px, 100vw)) / 2 - 60px); background: url(img/twig.svg) right / 100% 100% no-repeat; }
+.big .pic { width: min(29vh, 340px); height: min(29vh, 340px); }
+.board { display: grid; justify-items: center; }
+.board .word { font-size: min(17.5vh, calc(100vw / var(--n)), 220px); line-height: 1.24; }
+
+.board .he { font-size: clamp(26px, 3.6vh, 38px); color: var(--soft); line-height: 1.05; }
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; width: 100%; }
+.cards.three { grid-template-columns: repeat(3, 1fr); max-width: 660px; }
+.pick { padding: 18px; display: grid; place-items: center; }
+.pick .pic { width: min(180px, 24vh, 100%); aspect-ratio: 1; } .three .pick .pic { width: min(130px, 16vh, 100%); }
+.pick.right { --sheet: var(--leaf-l); } .pick.no { opacity: .35; } .pick.sel { --sheet: var(--sun); }
+.say { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 30px; }
+.say .btn { justify-self: end; }
+.mic { width: min(17vh, 190px); height: min(17vh, 190px); display: grid; place-items: center; position: relative; isolation: isolate; grid-column: 2; }
+.mic::before { content: ''; position: absolute; inset: -9%; z-index: -2; background: url(img/petals.svg) center / contain no-repeat; transform: scale(calc(1 + var(--level, 0) * .45)) rotate(calc(var(--level, 0) * 26deg)); transition: transform .08s; }
+.mic::after { content: ''; position: absolute; inset: 21%; z-index: -1; border-radius: 50%; background: var(--red); filter: var(--shadow); }
+.mic svg { width: 34%; fill: #fff; }
+.mic.on::after { background: var(--paper); } .mic.on svg { fill: var(--red); }
+.mic:disabled { opacity: .5; }
+
+.mic:not(:disabled):not(.on)::before { animation: sway 2.4s ease-in-out infinite; }
+@keyframes sway { 50% { rotate: 8deg; } }
+
+.hop { animation: hop .5s ease-in-out infinite; } .sway { animation: swing .6s ease-in-out infinite alternate; } .grow { animation: grow .5s ease-in-out infinite alternate; }
+@keyframes hop { 50% { transform: translateY(-34px); } } @keyframes swing { from { transform: rotate(-12deg); } to { transform: rotate(12deg); } } @keyframes grow { to { transform: scale(1.16); } }
+
+/* stories */
+.scene { position: relative; width: min(100%, 84vh); aspect-ratio: 16 / 9; filter: var(--shadow); container-type: size; }
+.stage .scene { width: min(100%, 76vh); }
+.scene > svg { width: 100%; height: 100%; display: block; clip-path: var(--cut); }
+.item { position: absolute; transform: translate(-50%, -50%); }
+.item img, .item svg { display: block; } .item.flip { transform: translate(-50%, -50%) scaleX(-1); } .item.zzz { transform: translate(-50%, -50%) rotate(-78deg); }
+.item.tip { transform: translate(-50%, -50%) rotate(38deg); }
+.item.dark img { filter: brightness(0) opacity(.75); }
+.tale { font-size: clamp(28px, 5.4vh, 46px); line-height: 1.2; text-align: center; text-wrap: balance; } .tale.now { color: var(--red); }
+.tale-he { font-size: 26px; color: var(--soft); }
+.tile.story { width: 268px; --sheet: #fff; font-size: 25px; } .tile .scene { width: 100%; } .tile.story .item { --thin: 1; }
+.stars-line { display: flex; gap: 6px; align-items: center; } .stars-line img { width: 24px; }
+.review { position: absolute; left: calc(50% + 190px); bottom: 52px; display: grid; padding: 12px 30px; line-height: 1.1; font-size: 34px; white-space: nowrap; } .review span { font-size: 22px; }
+.why.reasons { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .reasons > b { grid-column: 1 / -1; } .reasons .opt { font-size: 26px; min-height: 80px; } .hint { --sheet: #FFE3A0; }
+
+/* ×ž×—×•× × ×™× */
+.quiz .q { max-width: 960px; width: 100%; padding: 24px 34px; display: grid; justify-items: center; }
+.q .text { font-size: clamp(30px, 5vh, 40px); text-align: center; text-wrap: balance; line-height: 1.4; }
+.pairs { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px 24px; font-size: clamp(38px, 7vh, 60px); line-height: 1.2; align-items: center; justify-items: center; width: 100%; }
+.pairs span { min-width: 220px; padding: 2px 22px; text-align: center; }
+.pairs i { font-style: normal; color: var(--leaf); font-size: 32px; }
+.gap { border: 5px dashed var(--red); border-radius: 14px; }
+.seq { display: flex; gap: 14px; direction: ltr; flex-wrap: wrap; justify-content: center; }
+.seq > * { width: 108px; height: 108px; border-radius: 12px; background: #F3E7C9; display: grid; place-items: center; font-size: 50px; }
+.tile .seq > * { background: none; }
+.seq .gap { background: none; } .seq svg { width: 84%; height: 84%; }
+.opts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; width: 100%; max-width: 960px; }
+.opts.four { grid-template-columns: repeat(4, 1fr); }
+.opt { --sheet: #fff; min-height: min(13vh, 104px); padding: 10px 20px; font-size: clamp(30px, 5.4vh, 46px); line-height: 1.2; display: grid; place-items: center; }
+.opt svg { width: 108px; height: 108px; display: block; }
+.opt.right { --sheet: var(--leaf-l); } .opt.wrong { --sheet: var(--rose); }
+.why { --sheet: var(--sun); padding: 16px 28px; display: flex; gap: 22px; align-items: center; width: 100%; max-width: 960px; font-size: 26px; }
+.why div { flex: 1; } .why b { font-size: 32px; }
+
+.big-stars { display: flex; gap: 18px; } .big-stars img { width: min(22vh, 170px); } .big-stars img:nth-child(2) { translate: 0 -18px; } .big-stars img.off { filter: grayscale(1); opacity: .3; }
+.parents { font-family: 'Segoe UI', Arial, sans-serif; font-size: 20px; }
+.panel { padding: 24px 30px; width: 100%; display: grid; gap: 14px; }
+.row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; justify-content: center; } .panel .row { justify-content: flex-start; }
+.panel table { border-collapse: collapse; width: 100%; } .panel td, .panel th { text-align: start; padding: 7px 10px; border-bottom: 2px solid #E9DFC6; } .panel th { color: var(--soft); }
+.panel .btn { --sheet: #EBDDB8; font-family: 'Secular One', sans-serif; } .panel .btn.danger { --sheet: var(--red); }
+input[type=text] { font: inherit; font-size: 30px; padding: 10px 18px; border: 4px solid var(--leaf); border-radius: 8px; background: #fff; width: 280px; user-select: text; }
+.avatars { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; max-width: 720px; }
+.avatars button { width: 104px; height: 104px; border-radius: 50%; padding: 14px; }
+.avatars button[aria-pressed=true] { background: var(--red); } .avatars img { width: 100%; }
+.check { display: flex; gap: 14px; align-items: center; } .check input { width: 30px; height: 30px; accent-color: var(--leaf); flex: none; }
+.engines { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; } .engines legend { padding: 0 0 6px; color: var(--soft); } .engines:disabled { opacity: .5; }
+@media (max-width: 760px), (max-height: 480px) and (orientation: landscape) {
+  body { font-size: 20px; } #app { padding: 12px 16px 18px; } #scene::before, #scene::after { width: 90px; background-size: 66px, 90px; } h1 { font-size: 26px; }
+  .branch { height: 150px; margin-top: 0; } .branch .bubble { right: 0; max-width: 56%; padding: 8px 12px; bottom: 66px; } .branch .tuki { left: 6%; } .bubble { font-size: 20px; }
+  .sections { gap: 10px; } .section { padding: 10px 4px 16px; min-height: 220px; } .section b { font-size: 7.6vw; } .section span { font-size: 15px; } .section img { width: 80%; height: auto; } .hi { font-size: 26px; padding: 4px 12px 8px; } .tile { width: calc(50% - 11px); font-size: 24px; }
+  .stage { grid-template-columns: 1fr; margin: 0; gap: 8px; } .perch { grid-template-columns: auto 1fr; margin: 0; align-items: center; order: -1; align-self: start; } .perch .tuki { order: -1; } .perch .tuki img { height: 110px; } .twig, .perch .bubble::after { display: none; } .perch .bubble { margin: 0; }
+  .review { left: auto; right: 0; bottom: 8px; padding: 6px 16px; } .why.reasons { grid-template-columns: 1fr; }
+  .board .word { font-size: min(18vh, calc(130vw / var(--n))); } .cards, .opts.four { grid-template-columns: 1fr 1fr; } .seq > * { width: 66px; height: 66px; font-size: 32px; } .pairs { gap: 10px; font-size: 26px; } .pairs span { min-width: 0; padding: 2px 8px; } .pairs i { font-size: 20px; } .quiz .q { padding: 16px; } .opt { font-size: 26px; } .why { flex-direction: column; align-items: stretch; font-size: 21px; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+/* the practice test */
+.test-info { max-width: 900px; text-align: center; font-size: 30px; } .test-info p + p { margin-top: 10px; }
+.clock { font-size: 32px; min-width: 128px; justify-content: center; } .clock.late { --sheet: var(--sun); }
+.strip { flex: 1; display: flex; justify-content: center; gap: 8px; }
+.strip button { width: 48px; height: 48px; border-radius: 50%; background: var(--paper); font-size: 24px; } .strip .done { background: var(--leaf-l); } .strip [aria-current] { outline: 4px solid var(--red); }
+.opt[aria-pressed=true] { --sheet: var(--sun); }
+.week { display: grid; gap: 10px; padding: 14px 18px; border-radius: 10px; background: #F4ECD6; } .week .link { font-size: 18px; }
+.days { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 72px)); gap: 8px; }
+.days li { display: grid; justify-items: center; align-content: start; min-height: 84px; padding: 6px 2px; border-radius: 10px; border: 2px dashed #CDBF97; line-height: 1.15; } .days span, .days small { color: var(--soft); font-size: 17px; } .days b { font-size: 25px; }
+.days .on { border: 2px solid var(--leaf); background: #D6EBC4; } .days .on span, .days .on small { color: inherit; }
+.panel summary { cursor: pointer; } .panel select { font: inherit; padding: 6px 12px; border: 3px solid var(--leaf); border-radius: 8px; background: #fff; }
+@media (max-width: 760px), (max-height: 480px) and (orientation: landscape) { .strip { gap: 3px; flex-wrap: wrap; } .strip button { width: 30px; height: 34px; font-size: 18px; border-radius: 8px; } .clock { min-width: 90px; font-size: 24px; } }
+/* letters */
+.abc { font-size: 44px; line-height: 64px; direction: ltr; white-space: nowrap; }
+.letter-card { display: flex; gap: 60px; align-items: center; justify-content: center; direction: ltr; } .letter-card .board .pic, .mid .pic { width: min(20vh, 190px); height: min(20vh, 190px); }
+.big-letter { font-size: min(30vh, 260px); line-height: 1.1; color: var(--blue); white-space: nowrap; }
+.letter-name { text-align: center; font-size: min(6vh, 44px); line-height: 1.2; white-space: nowrap; }
+.letter { font-size: min(13vh, 104px); line-height: 1.15; padding: 6px 18px; } .tile-letter { min-width: min(13vh, 110px); }
+.slots { gap: 12px; } .slot { width: min(13vh, 100px); height: min(14vh, 110px); font-size: min(11vh, 90px); line-height: min(14vh, 110px); text-align: center; border-bottom: 6px solid var(--ink); } .slot.full { color: var(--leaf); }
+@media (max-width: 760px), (max-height: 480px) and (orientation: landscape) { .big-letter { font-size: 110px; } .letter-card { gap: 24px; } .abc { font-size: 32px; } }
+/* level 3: reading */
+.print { font-size: min(18vh, 170px); line-height: 1.15; text-align: center; }
+.word-tile { font-size: min(7vh, 46px); --sheet: #fff; } .word-tile:disabled { opacity: .25; } .word-tile.sel { --sheet: var(--sun); }
+.sentence { gap: 14px; } .word-slot { min-width: 84px; min-height: 60px; font-size: min(7vh, 46px); line-height: 60px; text-align: center; border-bottom: 5px solid var(--ink); } .word-slot.full { color: var(--leaf); }
+.stage .reading > .scene { width: min(100%, 60vh); }
+.scenes .pick { padding: 12px; } .cards.three.scenes { max-width: 900px; } .scenes .scene { width: 100%; }
+.hints .pic { width: min(12vh, 90px); height: min(12vh, 90px); }
+@media (max-width: 760px), (max-height: 480px) and (orientation: landscape) { .cards.three.scenes { grid-template-columns: 1fr; max-width: 240px; } }
+/* In the Hebrew stories the sentence stays above the pictures, so on an upright phone they stand in two columns. */
+@media (max-width: 1000px) and (orientation: portrait) { .reading .cards.three.scenes { grid-template-columns: 1fr 1fr; max-width: min(100%, 560px); gap: 10px; } .reading .scenes .pick { padding: 9px; } }
+.cloud:empty { display: none; }
+/* Hebrew reading: a plain typeface that places the × ×™×§×•×“ clearly */
+.nikud { font-family: 'Noto Sans Hebrew', 'Segoe UI', Arial, sans-serif; font-weight: 600; line-height: 1.5; }
+.print.nikud { font-size: min(17vh, 150px); line-height: 1.45; } .abc.nikud { direction: rtl; } .nikud-name { font-family: 'Noto Sans Hebrew', Arial, sans-serif; font-weight: 600; font-size: 25px; }
+.big-letter.nikud { font-size: min(26vh, 220px); } .letter .nikud, .letter.nikud { font-size: min(10vh, 84px); } .he-word { font-size: min(7vh, 52px); min-height: 100px; } .he-page { font-size: min(8vh, 60px); } .slot.nikud { font-size: min(8vh, 66px); width: auto; min-width: min(13vh, 100px); }
+/* phones held upright: the top bar fits, and the task, its instruction and the microphone share one screen */
+@media (max-width: 760px), (max-height: 480px) and (orientation: landscape) {
+  .bar { gap: 8px; min-height: 48px; } .bar .btn { flex: none; font-size: 16px; min-height: 46px; padding: 4px 10px; }
+  .me, .stars { font-size: 18px; min-height: 46px; padding: 4px 10px; gap: 6px; } .me { min-width: 0; line-height: 1.1; overflow-wrap: break-word; } .me img { width: 32px; height: 32px; } .stars img { width: 26px; }
+  .round { width: 48px; height: 48px; } .round svg { width: 26px; height: 26px; } .progress { height: 18px; }
+  .ask { gap: 10px; } .ask .btn.small { flex: none; font-size: 18px; min-height: 44px; padding: 4px 12px; } .stage h1, .quiz h1, .bubble h1 { font-size: 22px; } .hear { min-height: 54px; font-size: 24px; }
+  .branch { height: 170px; } .branch .bubble { max-width: 60%; gap: 6px; } .branch .bubble::after { right: auto; left: -20px; transform: scaleX(-1); } .branch:has(.review) .bubble h1 { font-size: 19px; } .review { min-height: 58px; font-size: 24px; } .review span { font-size: 18px; }
+  .week { padding: 10px; } .days { gap: 4px; } .days li { padding: 6px 0; min-height: 70px; } .days span, .days small { font-size: 14px; } .days b { font-size: 19px; } .he-word { font-size: min(7vh, 8.4vw); padding: 6px; }
+  .big-stars { gap: 8px; } .big-stars img { width: min(22vh, 27vw); }
+  .perch .tuki img { height: 84px; } .perch .bubble { min-width: 0; padding: 8px 14px; } .perch .line { font-size: 26px; } .perch .line:not(:empty) + .tip:not(:empty) { font-size: 20px; margin-top: 2px; }
+  .stage main { gap: 12px; } .big .pic { width: min(24vh, 340px); height: min(24vh, 340px); } .board .word { font-size: min(13vh, calc(130vw / var(--n))); }
+  .letter-card { gap: 14px; } .big-letter { font-size: min(110px, 25vw); } .letter-card .board .pic { width: min(18vh, 30vw); height: min(18vh, 30vw); }
+  .print { font-size: min(13vh, 100px); } .print.nikud { font-size: min(13vh, 90px); } .slot { width: min(13vh, 17vw); } .pick { padding: 12px; } .cards { gap: 14px; }
+  .mic { width: min(17vh, 120px); height: min(17vh, 120px); }
+  .stage main:has(.say) :is(.pick.no, .hear) { display: none; } .stage main:has(.say) .cards:has(.no) { grid-template-columns: minmax(0, 190px); justify-content: center; }
+}
+@media (max-width: 760px) and (max-height: 640px) {
+  .perch .tuki img { height: 66px; } .perch .bubble { padding: 6px 12px; } .stage { gap: 4px; } .stage main { gap: 8px; } .stage h1 { font-size: 20px; } .big .pic { width: 21vh; height: 21vh; } .mid .pic { width: 16vh; height: 16vh; } .mic { width: 88px; height: 88px; } .he-page { font-size: 38px; }
+}
+/* phones held sideways: everything a little lower, Tuki stays beside the task */
+@media (max-height: 480px) and (orientation: landscape) {
+  #app { padding: 6px 16px 8px; } .bar { min-height: 46px; } .bar .btn { min-height: 42px; }
+  .branch { height: 116px; margin-top: -46px; } .branch::before { height: 40px; } .branch .bubble { max-width: 34%; right: 126px; bottom: 34px; padding: 6px 12px; } .branch .tuki { left: 32%; bottom: -18px; }
+  .sections { padding-top: 18px; gap: 14px; } .section { min-height: 118px; padding: 6px 14px 10px; } .section b { font-size: 30px; } .section span { font-size: 17px; } .section img { width: auto; height: 46px; } .hi { font-size: 26px; padding: 2px 16px 6px; }
+  .stage { grid-template-columns: minmax(0, 1fr) 176px; gap: 12px; margin: 0; } .perch { grid-template-columns: 1fr; justify-items: center; order: 0; align-self: end; margin: 0; } .perch .tuki { order: 0; } .perch .tuki img { height: min(96px, 28vh); } .perch .bubble { margin-bottom: 8px; padding: 6px 12px; } .perch .line { font-size: 21px; } .perch .line:not(:empty) + .tip:not(:empty) { font-size: 17px; }
+  .branch h1 { font-size: 19px; } .branch .round { width: 40px; height: 40px; } .review { right: auto; left: 0; bottom: 2px; min-height: 46px; font-size: 20px; } .review span { font-size: 16px; }
+  .stage main { gap: 6px; position: relative; } .stage main:has(.say) { padding-inline-start: 104px; } .say { position: absolute; inset-inline-start: 0; bottom: 0; grid-template-columns: 96px; justify-items: center; gap: 6px; } .say .btn { justify-self: center; grid-row: 2; } .mic { grid-column: 1; } .stage h1, .quiz h1 { font-size: 21px; } .big .pic { width: 24vh; height: 24vh; } .board .word { font-size: min(17vh, 60px); } .mic { width: 84px; height: 84px; } .btn { min-height: 48px; padding: 6px 18px; font-size: 22px; }
+  .cards, .cards.three.scenes { grid-template-columns: repeat(4, 1fr); max-width: none; } .cards.three { grid-template-columns: repeat(3, 1fr); } .pick { padding: 8px; } .pick .pic, .three .pick .pic { width: min(22vh, 100%); }
+}
+/* the daily review stays in front of the ropes */
+.branch:has(.review) { z-index: 1; pointer-events: none; } .branch:has(.review) button { pointer-events: auto; }
+/* tablets held upright, and narrow windows */
+@media (min-width: 761px) and (max-width: 1000px) and (min-height: 481px) {
+  .branch h1, .branch .bubble { font-size: 28px; } .branch .bubble { padding: 10px 16px; } .branch { margin-top: 0; }
+  .sections { gap: 18px; } .section { padding: 14px 10px 20px; } .section b { font-size: 5.6vw; } .section span { font-size: 21px; } .hi { font-size: 44px; padding: 4px 24px 10px; }
+  .stage h1, .quiz h1 { font-size: 32px; } .strip { gap: 6px; } .strip button { width: 40px; height: 40px; font-size: 21px; }
+  .letter-card { gap: 24px; } .big-letter { font-size: min(30vh, 18vw); } .letter-card .board .pic { width: min(20vh, 150px); height: min(20vh, 150px); }
+}
+@media (min-width: 761px) and (max-width: 1100px) and (min-height: 481px) { .review { left: auto; right: 0; padding: 10px 18px; font-size: 27px; } }
+
+/* missed questions that come back */
+.again { padding: 4px 24px; border-radius: 30px; background: var(--paper); font-size: 24px; text-align: center; }
+
+/* printed test */
+.paper { display: none; }
+@page { size: A4; margin: 14mm 15mm 16mm; @bottom-center { content: counter(page); font: 11pt Arial, sans-serif; } }
+@media print {
+  html, body { height: auto; background: none; } body > :not(#app), #app > :not(.paper) { display: none !important; }
+  #app { display: block; max-width: none; padding: 0; min-height: 0; }
+  .paper { display: block; font: 600 14pt/1.45 'Noto Sans Hebrew', Arial, sans-serif; color: #000; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .paper h1 { font: 34pt 'Secular One', Arial; } .paper h2 { font: 24pt 'Secular One', Arial; } .paper h3 { font: 15pt 'Secular One', Arial; margin: 5mm 0 1mm; break-after: avoid; }
+  .paper .front { display: grid; gap: 7mm; padding-top: 25mm; font-size: 17pt; } .paper .line { display: inline-block; min-width: 70mm; border-bottom: 1.5pt solid #000; }
+  .paper .part { break-before: page; } .paper .how { margin: 1mm 0 5mm; } .paper .num { direction: ltr; unicode-bidi: isolate; }
+  .ask-paper { display: grid; grid-template-columns: 11mm 1fr; break-inside: avoid; padding: 4mm 0 6mm; border-top: 1pt solid #999; } .ask-paper .nr { font-size: 16pt; }
+  .ask-paper .q { filter: none; padding: 0; } .ask-paper .q::before { content: none; } .ask-paper .q .text { font-size: 16pt; text-align: start; }
+  .ask-paper .pairs { display: flex; flex-wrap: wrap; font-size: 17pt; gap: 1mm 4mm; } .ask-paper .pairs span { min-width: 0; padding: 0 1mm; } .ask-paper .pairs i { font-size: 12pt; color: #444; } .ask-paper .pairs span:nth-child(4) { margin-inline-start: 10mm; }
+  .ask-paper .gap { border: 1.5pt dashed #000; border-radius: 2mm; } .ask-paper .pairs .gap { padding: 0 6mm; }
+  .ask-paper .seq { gap: 3mm; justify-content: flex-start; } .ask-paper .seq > * { width: 17mm; height: 17mm; font-size: 19pt; background: none; border: 1pt solid #888; border-radius: 2mm; } .ask-paper .seq .gap { border: 1.5pt dashed #000; }
+  .marks { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5mm 8mm; margin-top: 4mm; } .marks.wide { grid-template-columns: repeat(4, 1fr); }
+  .mark { display: flex; align-items: center; gap: 3mm; font-size: 15pt; } .mark i { flex: none; width: 7.5mm; height: 7.5mm; border: 1.2pt solid #000; border-radius: 50%; display: grid; place-items: center; font: 600 10pt 'Noto Sans Hebrew', Arial; } .mark.full i { background: #333; color: #333; }
+  .mark svg { width: 16mm; height: 16mm; display: block; } .ask-paper .seq svg { width: 100%; height: 100%; } .ask-paper p + .q { margin-top: 2mm; } .sample { max-width: 90mm; }
+  /* The same colours, but with different lightness, so they can also be told apart without a colour printer. */
+  .paper [fill="#E5383B"] { fill: #D9363A; } .paper [fill="#2374D6"] { fill: #0F3A85; } .paper [fill="#2E9E4F"] { fill: #6CC47C; } .paper [fill="#FFC928"] { fill: #FFE98A; }
+  .answers { font-size: 10.5pt; } .answers table { width: 100%; border-collapse: collapse; } .answers td, .answers th { border: 1pt solid #777; padding: 1mm 2mm; text-align: center; font-weight: 600; } .answers p { break-inside: avoid; }
+}
+
+/* the jungle: the child's own picture, and the box of stickers beside it */
+.stars { cursor: pointer; } .badge { min-width: 32px; height: 32px; padding: 0 8px; border-radius: 16px; background: var(--red); color: #fff; font-size: 21px; line-height: 32px; text-align: center; }
+.sticker-btn { --sheet: var(--sun); display: flex; align-items: center; gap: 12px; } .sticker-btn img { width: 40px; }
+.jungle-page { flex-direction: row; align-items: stretch; gap: 22px; padding-top: 14px; }
+.jungle-side { flex: none; width: min(100% - 292px, (100vh - 190px) * 16 / 9); display: flex; flex-direction: column; gap: 14px; }
+.jungle { position: relative; aspect-ratio: 16 / 9; background: center / cover no-repeat; border: 8px solid var(--paper); border-radius: 6px; overflow: hidden; filter: var(--shadow); touch-action: none; }
+.sticker { position: absolute; transform: translate(-50%, -50%); aspect-ratio: 1; touch-action: none; cursor: grab; } .sticker img { width: 100%; height: 100%; display: block; filter: url(#cut); pointer-events: none; }
+.sticker.flip img { transform: scaleX(-1); } .sticker.chosen { outline: 4px dashed var(--red); outline-offset: 4px; border-radius: 8px; } .sticker.held { cursor: grabbing; z-index: 1; scale: 1.08; }
+.sticker.new { animation: stick .45s cubic-bezier(.3, 1.6, .5, 1); } @keyframes stick { from { scale: 1.9; opacity: 0; } }
+.jungle-tools { display: flex; gap: 14px; justify-content: center; align-items: center; min-height: 64px; }
+.place { width: 104px; height: 62px; border: 5px solid var(--paper); border-radius: 6px; background: center / cover; filter: var(--shadow); } .place[aria-pressed=true] { border-color: var(--red); }
+.round:disabled { opacity: .45; }
+.tray { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; align-items: center; text-align: center; max-height: calc(100vh - 112px); position: relative; isolation: isolate; padding: 16px 14px; filter: var(--shadow); }
+.tray::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url(img/grain.png), var(--paper); clip-path: var(--cut); } .tray h1 { font-size: 28px; }
+.sets { display: flex; justify-content: center; gap: 4px; } .sets button { width: 48px; height: 48px; padding: 7px; border-radius: 50%; } .sets button[aria-pressed=true] { background: var(--sun); } .sets img, .box img { width: 100%; height: 100%; display: block; }
+.box { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; overflow-y: auto; width: 100%; min-height: 0; align-content: start; } .box button { aspect-ratio: 1; padding: 8px; border-radius: 10px; } .box button:hover { background: #F3E7C9; }
+.towards { display: flex; gap: 4px; } .towards img { width: 40px; } .towards .off { filter: grayscale(1); opacity: .3; }
+@media (max-aspect-ratio: 1/1) {
+  .jungle-page { flex-direction: column; gap: 14px; } .jungle-side { width: 100%; }
+  .tray { width: 100%; flex: 1 1 0; min-height: 0; max-height: none; height: 0; } .sets { gap: 12px; } .box { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+  #app:has(.jungle-page) { height: 100%; }
+}
+@media (max-width: 760px), (max-height: 480px) and (orientation: landscape) {
+  .stars { position: relative; } .badge { position: absolute; top: -7px; left: -7px; min-width: 24px; height: 24px; padding: 0 5px; font-size: 16px; line-height: 24px; }
+  .jungle { border-width: 5px; } .jungle-page { padding-top: 10px; } .jungle-tools { min-height: 50px; gap: 10px; } .place { width: 78px; height: 46px; border-width: 4px; } .tray { padding: 10px 12px; gap: 6px; font-size: 18px; } .tray h1 { font-size: 21px; } .sets button { width: 42px; height: 42px; padding: 6px; }
+}
+@media (max-width: 480px) { .bar .stars img + span + img { display: none; } }
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) { .jungle-side { width: min(100% - 236px, (100vh - 160px) * 16 / 9); } .jungle-page { gap: 14px; } .tray { max-height: calc(100vh - 88px); } .sets { gap: 0; } .sets button { width: 38px; height: 38px; padding: 5px; } }
+/* the opening and the closing letter of a Hebrew word */
+.edges mark { background: none; color: var(--red); } .fill .edges { font-size: min(11vh, 84px); } .gap-letter { display: inline-block; min-width: .9em; margin: 0 .08em; border-bottom: 5px dashed var(--red); color: var(--red); text-align: center; line-height: 1.1; }
+// Hebrew texts that are also read aloud. Keys are the audio file names in audio/he.
+// Written in the plural so they suit boys and girls.
+export const HE = {
+  who: '×ž×™ ×ž×©×—×§ ×”×™×•×?', home: '×ž×” × ×ª×¨×’×œ ×”×™×•×?', topics: '×¢×œ ×ž×” × ×œ×ž×“ ×”×™×•×?',
+  meet: '×”×§×©×™×‘×• ×œ×ž×™×œ×”, ×•××– ××ž×¨×• ××•×ª×” ×‘×§×•×œ ×¨×', find: '×”×§×©×™×‘×•, ×•×œ×—×¦×• ×¢×œ ×”×ª×ž×•× ×” ×”×ž×ª××™×ž×”', pairs: '×”×§×©×™×‘×• ×œ×›×œ ×ž×™×œ×”, ×•×”×ª××™×ž×• ×œ×” ×ª×ž×•× ×”',
+  see: '×ž×” ×¨×•××™× ×‘×ª×ž×•× ×”? ××ž×¨×• ×‘×× ×’×œ×™×ª', chat: '×˜×•×§×™ ×©×•××œ ×©××œ×”. ×¢× ×• ×œ×• ×‘×× ×’×œ×™×ª', hello: '×˜×•×§×™ ××•×ž×¨ ×œ×›× ×©×œ×•×. ××ž×¨×• ×œ×• ×©×œ×•× ×‘×× ×’×œ×™×ª',
+  say: '×¢×›×©×™×• ××ž×¨×• ××ª ×–×” ×‘×§×•×œ ×¨×', tap_mic: '×œ×—×¦×• ×¢×œ ×”×ž×™×§×¨×•×¤×•×Ÿ ×•×“×‘×¨×•', listening: '×ž×§×©×™×‘×™× ×œ×›×...', checking: '×¨×’×¢, ×‘×•×“×§×™×...',
+  yours: '×›×›×” ×–×” × ×©×ž×¢ ××¦×œ×›×', good: '×›×œ ×”×›×‘×•×“!', again: '×›×ž×¢×˜! ×”×§×©×™×‘×• ×©×•×‘ ×•× ×¡×• ×¢×•×“ ×¤×¢×', later: '×™×•×¤×™ ×©×œ × ×™×¡×™×•×Ÿ! × ×ª×¨×’×œ ××ª ×”×ž×™×œ×” ×”×–××ª ×©×•×‘ ×ž×—×¨',
+  not_heard: '×œ× ×©×ž×¢× ×•. × ×¡×• ×œ×“×‘×¨ ×§×¦×ª ×™×•×ª×¨ ×—×–×§', wrong: '×œ× ×‘×“×™×•×§. ×”×§×©×™×‘×• ×©×•×‘',
+  l_warm: '×§×•×“× ×›×•×œ, ××ª× ×–×•×›×¨×™× ×ž×” ×–×”?', l_new: '×”× ×” ×ž×™×œ×” ×—×“×©×”', l_silent: '××™×Ÿ ×ž×” ×œ×ž×”×¨. ×œ×—×¦×• ×¢×œ ×”×ž×™×§×¨×•×¤×•×Ÿ ×›×©×ª×”×™×• ×ž×•×›× ×™×', l_wait: '××™×Ÿ ×ž×” ×œ×ž×”×¨. ×× ×™ ×ž×§×©×™×‘', l_other: '×’× ×× ×™ ×ž×›×™×¨ ××ª ×”×ž×™×œ×” ×”×–××ª! ××‘×œ ×”×¡×ª×›×œ×• ×©×•×‘',
+  l_answer: '×–×” ×‘×¡×“×¨ ×’×ž×•×¨. ××ž×¨×• ××ª ×–×” ×™×—×“ ××™×ª×™', l_try: '×™×•×¤×™ ×©×œ × ×™×¡×™×•×Ÿ!', l_phrase: '×¢×›×©×™×• ×¢×–×¨×• ×œ×™ ×œ×¡×¤×¨ ×¡×™×¤×•×¨. ××ž×¨×• ××ª ×–×” ×™×—×“ ××™×ª×™', l_whole: '×›×ž×¢×˜! ××ž×¨×• ××ª ×›×œ ×”×ž×©×¤×˜ ×™×—×“ ××™×ª×™', l_last: '×¢×•×“ ×©××œ×” ××—×ª ×œ×¤× ×™ ×©× ×¤×¨×“×™×', l_bye: '×‘×™×™ ×‘×™×™! × ×ª×¨××” ×‘×§×¨×•×‘!', l_or: '××™×–×• ×ž×”×ž×™×œ×™× ×ž×ª××™×ž×”?',
+  l_yes: '×›×Ÿ!', l_no: '×œ×!',
+  lt_meet: '×”×§×©×™×‘×• ×œ××•×ª, ×•××ž×¨×• ××ª ×”×©× ×©×œ×”', lt_find: '×”×§×©×™×‘×•, ×•×œ×—×¦×• ×¢×œ ×”××•×ª ×”×ž×ª××™×ž×”', lt_first: '×‘××™×–×• ××•×ª ×ž×ª×—×™×œ×” ×”×ž×™×œ×”?', lt_caps: '×”×ª××™×ž×• ××ª ×”××•×ª×™×•×ª ×”×’×“×•×œ×•×ª ×œ××•×ª×™×•×ª ×”×§×˜× ×•×ª', lt_build: '×¡×“×¨×• ××ª ×”××•×ª×™×•×ª ×•×‘× ×• ××ª ×”×ž×™×œ×”',
+  rd_word: '×§×¨××• ××ª ×”×ž×™×œ×” ×‘×§×•×œ ×¨×', rd_pick: '×§×¨××• ××ª ×”×ž×™×œ×”, ×•×œ×—×¦×• ×¢×œ ×”×ª×ž×•× ×” ×”×ž×ª××™×ž×”', rd_order: '×”×§×©×™×‘×•, ×•×¡×“×¨×• ××ª ×”×ž×™×œ×™× ×œ×ž×©×¤×˜', rd_match: '×§×¨××• ××ª ×”×ž×©×¤×˜, ×•×œ×—×¦×• ×¢×œ ×”×ª×ž×•× ×” ×”×ž×ª××™×ž×”',
+  tk: '×˜×•×§×™ ×¨×•×¦×” ×œ×“×‘×¨ ××™×ª×›×. ×¢× ×• ×œ×• ×‘×× ×’×œ×™×ª', tk_whole: '×ž×¦×•×™×Ÿ! ×¢×›×©×™×• ××ž×¨×• ××ª ×›×œ ×”×ž×©×¤×˜',
+  hb_menu: '×ž×” × ×§×¨× ×”×™×•×?', hb_letter: '×”× ×” ××•×ª. ×”×§×©×™×‘×• ×œ×©× ×©×œ×”, ×•××ž×¨×• ××•×ª×•', hb_final: '×”×ª××™×ž×• ×œ×›×œ ××•×ª ××ª ×”××•×ª ×”×¡×•×¤×™×ª ×©×œ×”', hb_dagesh: '×œ×¤×¢×ž×™× ×™×© × ×§×•×“×” ×‘××•×ª, ×•×”×™× × ×©×ž×¢×ª ××—×¨×ª. ×œ×—×¦×• ×¢×œ ×›×œ ××•×ª, ×•×”×§×©×™×‘×•', hb_shin: '×”×ž×§×•× ×©×œ ×”× ×§×•×“×” ×ž×©× ×” ××ª ×”×¦×œ×™×œ. ×œ×—×¦×• ×¢×œ ×›×œ ××•×ª, ×•×”×§×©×™×‘×•', hb_vowel: '×”× ×” ×¡×™×ž× ×™ × ×™×§×•×“. ×œ×—×¦×• ×¢×œ ×›×œ ×¦×™×¨×•×£, ×•×”×§×©×™×‘×• ××™×š ×§×•×¨××™× ××•×ª×•', hb_syl: '×”×§×©×™×‘×•, ×•×œ×—×¦×• ×¢×œ ×”×¦×™×¨×•×£ ×”×ž×ª××™×',
+  hb_sylread: '×§×¨××• ××ª ×”×¦×™×¨×•×£ ×‘×§×•×œ ×¨×', hb_starts: '××™×–×• ×ª×ž×•× ×” ×ž×ª×—×™×œ×” ×‘×¦×™×¨×•×£ ×”×–×”?', hb_which: '××™×–×• ×ž×™×œ×” ×ž×ª××™×ž×” ×œ×ª×ž×•× ×”?', hb_build: '×¡×“×¨×• ××ª ×”×—×œ×§×™×, ×•×‘× ×• ××ª ×”×ž×™×œ×”', hb_open_same: '××™×–×• ×ª×ž×•× ×” ×ž×ª×—×™×œ×” ×‘××•×ª×• ×¦×œ×™×œ?', hb_close_same: '××™×–×• ×ª×ž×•× ×” × ×’×ž×¨×ª ×‘××•×ª×• ×¦×œ×™×œ?', hb_close: '×‘××™×–×• ××•×ª × ×’×ž×¨×ª ×”×ž×™×œ×”?', hb_open_fill: '××™×–×• ××•×ª ×—×¡×¨×” ×‘×ª×—×™×œ×ª ×”×ž×™×œ×”?', hb_close_fill: '××™×–×• ××•×ª ×—×¡×¨×” ×‘×¡×•×£ ×”×ž×™×œ×”?',
+  hb_page: '×§×¨××• ××ª ×”×¢×ž×•×“ ×‘×§×•×œ ×¨×, ×•××—×¨ ×›×š ×‘×—×¨×• ××ª ×”×ª×ž×•× ×” ×”×ž×ª××™×ž×”', hb_fit: '××™×–×• ×ª×ž×•× ×” ×ž×ª××™×ž×” ×œ×ž×” ×©×§×¨××ª×?', hb_model: '×•×›×›×” ×× ×™ ×§×•×¨×',
+  today: '×”×ª×¨×’×•×œ ×©×œ ×”×™×•× ×ž×•×›×Ÿ. ×ž×ª×—×™×œ×™×?', today_done: '×¡×™×™×ž×ª× ××ª ×”×ª×¨×’×•×œ ×©×œ ×”×™×•×. ×›×œ ×”×›×‘×•×“!', story: '×”×§×©×™×‘×• ×œ×¡×™×¤×•×¨, ×•×¢×–×¨×• ×œ×˜×•×§×™ ×œ×¡×¤×¨ ××•×ª×•', together: '×§×•×¨××™× ×™×—×“ ×¢× ×ž×‘×•×’×¨. ××—×¨×™ ×›×œ ×¢×ž×•×“ ×¢×•× ×™× ×¢×œ ×©××œ×”', done: '×¡×™×™×ž×ª× ××ª ×”×¡×™×‘×•×‘!',
+  jg_pick: '×‘×—×¨×• ×ž×“×‘×§×”, ×•×©×™×ž×• ××•×ª×” ×‘×’×³×•× ×’×œ ×©×œ×›×', jg_none: '×–×” ×”×’×³×•× ×’×œ ×©×œ×›×. ××¤×©×¨ ×œ×”×–×™×– ××ª ×”×ž×“×‘×§×•×ª', jg_new: '×™×© ×œ×›× ×ž×“×‘×§×” ×—×“×©×”!',
+};
+// The Hebrew reading section: letters, syllables with × ×™×§×•×“, short words, and very short stories.
+// Written forms carry full × ×™×§×•×“. The app has no Hebrew speech recogniser, so the child reads aloud, hears the recording, and then hears Tuki.
+
+// ---- letters ----
+// [letter, name on the screen, name for the voice (phonemes), a word that starts with it (for final letters: ends with it)]
+export const HE_GROUPS = [
+  { id: 'g1', letters: ['×ž', '×©', '×œ', '×¨', '×‘'] },
+  { id: 'g2', letters: ['×ª', '× ', '×§', '×“', '×”'] },
+  { id: 'g3', letters: ['×', '×¡', '×—', '×’', '×¤'] },
+  { id: 'g4', letters: ['×™', '×›', '×–', '×˜', '×•'] },
+  { id: 'g5', letters: ['×¢', '×¦', '×', '×Ÿ', '×š', '×£', '×¥'] },
+];
+export const HE_LETTERS = Object.fromEntries([
+  ['×', 'alef', '×Ö¸×œÖ¶×£', 'Ê”Ëˆalef', ['arnav', 'arye']], ['×‘', 'bet', '×‘ÖµÖ¼×™×ª', 'bËˆet', ['balon', 'banana', 'bayit']], ['×’', 'gimel', '×’Ö´Ö¼×™×žÖ¶×œ', 'É¡Ëˆimel', ['gezer', 'glida']],
+  ['×“', 'dalet', '×“Ö¸Ö¼×œÖ¶×ª', 'dËˆalet', ['dag', 'dov', 'delet']], ['×”', 'he', '×”Öµ×™', 'hËˆej', ['har']], ['×•', 'vav', '×•Ö¸×•', 'vËˆav', ['vered']], ['×–', 'zayin', '×–Ö·×™Ö´×Ÿ', 'zËˆajin', ['zeev', 'zebra']],
+  ['×—', 'chet', '×—Öµ×™×ª', 'Ï‡Ëˆet', ['chatul', 'chalon']], ['×˜', 'tet', '×˜Öµ×™×ª', 'tËˆet', ['til', 'tabaat']], ['×™', 'yod', '×™×•Ö¼×“', 'jËˆud', ['yad', 'yareach', 'yeled']], ['×›', 'kaf', '×›Ö¸Ö¼×£', 'kËˆaf', ['kelev', 'kadur', 'kos']],
+  ['×œ', 'lamed', '×œÖ¸×žÖ¶×“', 'lËˆamed', ['lev', 'lechem', 'limon']], ['×ž', 'mem', '×žÖµ×', 'mËˆem', ['mapa', 'mita', 'mafteach']], ['× ', 'nun', '× ×•Ö¼×Ÿ', 'nËˆun', ['nachash', 'ner', 'naal']], ['×¡', 'samech', '×¡Ö¸×žÖ¶×šÖ°', 'sËˆameÏ‡', ['sus', 'sira']],
+  ['×¢', 'ayin', '×¢Ö·×™Ö´×Ÿ', 'Ê”Ëˆajin', ['ets', 'uga', 'et']], ['×¤', 'pe', '×¤ÖµÖ¼×™', 'pËˆej', ['pil', 'para', 'parpar']], ['×¦', 'tsadi', '×¦Ö·×“Ö´Ö¼×™×§', 'tsadËˆik', ['tsav', 'tsipor']], ['×§', 'kuf', '×§×•Ö¼×£', 'kËˆuf', ['kof', 'keshet']],
+  ['×¨', 'resh', '×¨Öµ×™×©×', 'ÊËˆeÊƒ', ['regel', 'rakevet']], ['×©', 'shin', '×©Ö´××™×Ÿ', 'ÊƒËˆin', ['shen', 'shemesh', 'shaon']], ['×ª', 'tav', '×ªÖ¸Ö¼×£', 'tËˆaf', ['tut', 'tik', 'tapuach']],
+  ['×', 'mem2', '×žÖµ× ×¡×•Ö¹×¤Ö´×™×ª', 'mËˆem sofËˆit', ['lechem'], '×ž'], ['×Ÿ', 'nun2', '× ×•Ö¼×Ÿ ×¡×•Ö¹×¤Ö´×™×ª', 'nËˆun sofËˆit', ['shen', 'balon', 'limon'], '× '], ['×š', 'kaf2', '×›Ö¸×£ ×¡×•Ö¹×¤Ö´×™×ª', 'Ï‡Ëˆaf sofËˆit', ['karich'], '×›'],
+  ['×£', 'pe2', '×¤Öµ×™ ×¡×•Ö¹×¤Ö´×™×ª', 'fËˆej sofËˆit', ['kof', 'kaf'], '×¤'], ['×¥', 'tsadi2', '×¦Ö·×“Ö´Ö¼×™×§ ×¡×•Ö¹×¤Ö´×™×ª', 'tsadËˆik sofËˆit', ['ets'], '×¦'],
+].map(([l, id, name, say, words, regular = null]) => [l, { l, id, name, say, words, regular }]));
+// ×‘, ×› and ×¤ are called bet, kaf and pey, so they are shown with the dagesh that makes them sound so. Only ×‘ also stands
+// at the end of a word in its usual form: it is shown as the word has it, and still called by its basic name. Vet comes with the × ×™×§×•×“.
+const soft = (l, last) => last && l === '×‘';
+export const letterFace = (l, last = false) => '×‘×›×¤'.includes(l) && !soft(l, last) ? l + 'Ö¼' : l;
+export const letterName = l => `hl_${HE_LETTERS[l].id}`;
+// The letters stage teaches these by their basic name only. The other forms, without a dagesh and ×©×‚, come with the × ×™×§×•×“ (Simon's choice).
+export const HE_DAGESH = [['×‘Ö¼', '×‘'], ['×›Ö¼', '×›'], ['×¤Ö¼', '×¤'], ['×©×', '×©×‚']];
+export const FORM_NAME = { '×‘Ö¼': 'bet', '×‘': 'vet', '×›Ö¼': 'kaf', '×›': 'chaf', '×¤Ö¼': 'pe', '×¤': 'fey', '×©×': 'shin', '×©×‚': 'sin' };
+export const HE_CLOSE = ['×‘×›× ×’', '×“×¨×š×Ÿ', '×”×—×ª', '×•×–×™×Ÿ', '××¡', '×˜×ž', '×¢×¦', '×©×¡', '×’× ', '×§×£', '×£×¥'];
+
+// ---- words ----
+// id: [syllables, picture]. The parts are the pieces of the building game.
+const W = (id, parts, img) => [id, { id, parts: parts.split('|'), text: parts.replaceAll('|', ''), img }];
+export const HE_WORD = Object.fromEntries([
+  W('dag', '×“Ö¸Ö¼|×’', 'fish'), W('yad', '×™Ö¸|×“', 'hand-with-fingers-splayed'), W('har', '×”Ö·|×¨', 'mountain'), W('tsav', '×¦Ö¸|×‘', 'turtle'), W('para', '×¤Ö¸Ö¼|×¨Ö¸×”', 'cow-face'), W('mapa', '×žÖ·|×¤Ö¸Ö¼×”', 'world-map'),
+  W('banana', '×‘Ö¸Ö¼|× Ö¸|× Ö¸×”', 'banana'), W('nachash', '× Ö¸|×—Ö¸×©×', 'snake'), W('kaf', '×›Ö·Ö¼|×£', 'spoon'), W('naal', '× Ö·|×¢Ö·×œ', 'running-shoe'),
+  W('pil', '×¤Ö´Ö¼×™|×œ', 'elephant'), W('tik', '×ªÖ´Ö¼×™|×§', 'backpack'), W('til', '×˜Ö´×™|×œ', 'rocket'), W('kof', '×§×•Ö¹|×£', 'monkey-face'), W('dov', '×“Ö¹Ö¼|×‘', 'bear'), W('kos', '×›Ö¼×•Ö¹|×¡', 'teacup-without-handle'), W('sus', '×¡×•Ö¼|×¡', 'horse-face'),
+  W('tut', '×ªÖ¼×•Ö¼|×ª', 'strawberry'), W('chatul', '×—Ö¸|×ª×•Ö¼×œ', 'cat-face'), W('chalon', '×—Ö·|×œÖ¼×•Ö¹×Ÿ', 'window'), W('balon', '×‘Ö·Ö¼|×œÖ¼×•Ö¹×Ÿ', 'balloon'), W('kadur', '×›Ö·Ö¼|×“Ö¼×•Ö¼×¨', 'soccer-ball'),
+  W('shen', '×©Öµ×|×Ÿ', 'tooth'), W('ets', '×¢Öµ|×¥', 'deciduous-tree'), W('ner', '× Öµ|×¨', 'candle'), W('et', '×¢Öµ|×˜', 'pen'), W('lev', '×œÖµ|×‘', 'red-heart'), W('lechem', '×œÖ¶|×—Ö¶×', 'bread'), W('shemesh', '×©Ö¶×|×žÖ¶×©×', 'sun'), W('kelev', '×›Ö¶Ö¼|×œÖ¶×‘', 'dog-face'),
+  W('gezer', '×’Ö¶Ö¼|×–Ö¶×¨', 'carrot'), W('yeled', '×™Ö¶|×œÖ¶×“', 'boy'), W('delet', '×“Ö¶Ö¼|×œÖ¶×ª', 'door'), W('regel', '×¨Ö¶|×’Ö¶×œ', 'leg'), W('vered', '×•Ö¶|×¨Ö¶×“', 'rose'), W('keshet', '×§Ö¶|×©Ö¶××ª', 'rainbow'), W('zeev', '×–Ö°|×Öµ×‘', 'wolf'),
+  W('mita', '×žÖ´|×˜Ö¸Ö¼×”', 'bed'), W('sira', '×¡Ö´×™|×¨Ö¸×”', 'sailboat'), W('limon', '×œÖ´×™|×ž×•Ö¹×Ÿ', 'lemon'), W('uga', '×¢×•Ö¼|×’Ö¸×”', 'birthday-cake'), W('tsipor', '×¦Ö´|×¤Ö¼×•Ö¹×¨', 'bird'), W('arnav', '×Ö·×¨Ö°|× Ö¸×‘', 'rabbit-face'), W('parpar', '×¤Ö·Ö¼×¨Ö°|×¤Ö·Ö¼×¨', 'butterfly'),
+  W('mafteach', '×žÖ·×¤Ö°|×ªÖµÖ¼|×—Ö·', 'key'), W('tapuach', '×ªÖ·Ö¼|×¤Ö¼×•Ö¼|×—Ö·', 'red-apple'), W('glida', '×’Ö°Ö¼×œÖ´×™|×“Ö¸×”', 'ice-cream'), W('shaon', '×©Ö¸×|×¢×•Ö¹×Ÿ', 'alarm-clock'), W('rakevet', '×¨Ö·|×›Ö¶Ö¼|×‘Ö¶×ª', 'locomotive'), W('karich', '×›Ö¸Ö¼|×¨Ö´×™×šÖ°', 'sandwich'),
+  W('bayit', '×‘Ö·Ö¼|×™Ö´×ª', 'house'), W('yareach', '×™Ö¸|×¨Öµ|×—Ö·', 'crescent-moon'), W('arye', '×Ö·×¨Ö°|×™Öµ×”', 'lion'), W('tabaat', '×˜Ö·|×‘Ö·Ö¼|×¢Ö·×ª', 'ring'), W('zebra', '×–Ö¶|×‘Ö°Ö¼|×¨Ö¸×”', 'zebra'),
+  W('yam', '×™Ö¸|×', 'water-wave'), W('geshem', '×’Ö¶Ö¼|×©Ö¶××', 'cloud-with-rain'), W('sulam', '×¡Ö»|×œÖ¸Ö¼×', 'ladder'), W('af', '×Ö·|×£', 'nose'), W('kesef', '×›Ö¶Ö¼|×¡Ö¶×£', 'money-bag'), W('nasich', '× Ö¸|×¡Ö´×™×šÖ°', 'prince'), W('chets', '×—Öµ|×¥', 'bow-and-arrow'),
+]);
+export const HE_WORD_SETS = [
+  { id: 'a', he: '×ž×™×œ×™× ×¢× ×§×ž×¥ ×•×¤×ª×—', words: ['dag', 'yad', 'har', 'tsav', 'para', 'mapa', 'banana', 'nachash', 'kaf', 'naal'] },
+  { id: 'iou', he: '×ž×™×œ×™× ×¢× ×—×™×¨×™×§, ×—×•×œ× ×•×©×•×¨×•×§', words: ['pil', 'tik', 'til', 'kof', 'dov', 'kos', 'sus', 'tut', 'chatul', 'chalon', 'balon', 'kadur'] },
+  { id: 'e', he: '×ž×™×œ×™× ×¢× ×¦×™×¨×” ×•×¡×’×•×œ', words: ['shen', 'ets', 'ner', 'et', 'lev', 'lechem', 'shemesh', 'kelev', 'gezer', 'yeled', 'delet', 'regel', 'vered', 'keshet'] },
+  { id: 'long', he: '×ž×™×œ×™× ××¨×•×›×•×ª ×™×•×ª×¨', words: ['mita', 'sira', 'limon', 'uga', 'tsipor', 'arnav', 'parpar', 'mafteach', 'tapuach', 'glida', 'shaon', 'rakevet', 'bayit', 'karich'] },
+];
+
+// ---- syllables ----
+// The sound of each letter as written at the start of a syllable, for file names and for telling sounds apart.
+const DOT = 'Ö¼', SOUND = { '×': '', '×¢': '', '×‘': 'v', ['×‘' + DOT]: 'b', '×’': 'g', '×“': 'd', '×”': 'h', '×•': 'v', '×–': 'z', '×—': 'ch', '×˜': 't', '×™': 'y', '×›': 'ch', ['×›' + DOT]: 'k', '×œ': 'l', '×ž': 'm', '× ': 'n', '×¡': 's', '×¤': 'f', ['×¤' + DOT]: 'p', '×¦': 'ts', '×§': 'k', '×¨': 'r', '×©': 'sh', '×ª': 't' };
+const VOWEL = { 'Ö¸': 'a', 'Ö·': 'a', 'Ö´': 'i', 'Öµ': 'e', 'Ö¶': 'e', 'Ö¹': 'o', 'Ö»': 'u' };
+export function soundOf(syllable) {
+  const m = syllable.match(/^([×-×ª])([Ö‘-×‡]*)(×•[Ö¼Ö¹])?/); if (!m) return null;
+  const [, l, marks, vav] = m, dotted = marks.includes(DOT), v = [...marks].map(c => VOWEL[c]).find(Boolean) ?? (vav ? (vav[1] === DOT ? 'u' : 'o') : null);
+  return v === null ? null : (marks.includes('\u05C2') ? 's' : SOUND[l + (dotted ? DOT : '')] ?? SOUND[l]) + v;
+}
+
+// ---- the opening and the closing sound of a word ----
+// A letter with its × ×™×§×•×“, at each end of the written word.
+const ENDS = w => [w.text.match(/^[×-×ª][Ö‘-×‡]*/)[0], w.text.match(/[×-×ª][Ö‘-×‡]*$/)[0]];
+const heard = part => SOUND[part[0] + (part.includes(DOT) ? DOT : '')] ?? SOUND[part[0]] ?? { '×š': 'ch', '×': 'm', '×Ÿ': 'n', '×£': 'f', '×¥': 'ts' }[part[0]];
+export const edge = (id, last) => { const w = HE_WORD[id], part = ENDS(w)[+last]; return { part, letter: part[0], sound: heard(part), rest: last ? w.text.slice(0, -part.length) : w.text.slice(part.length) }; };
+// Letters that can sound like each sound. A wrong option never does.
+export const HE_ALIKE = { '': '××¢×”', h: '×”××¢', b: '×‘×¤', v: '×‘×•', ch: '×—×›×š', t: '×˜×ª', k: '×§×›', s: '×¡×©×¦×¥', sh: '×©×¡×¦×¥', ts: '×¦×¥×¡×©', f: '×¤×£×‘', p: '×¤×£×‘', m: '×ž×', n: '× ×Ÿ', y: '×™' };
+const spokenWords = Object.keys(HE_WORD), FINAL = '×š××Ÿ×£×¥';
+export const HE_SOUNDS = [
+  { id: 'first', key: 'f', last: false, he: '×”×¦×œ×™×œ ×”×¤×•×ª×—', example: 'shemesh', words: spokenWords },
+  // A silent ×” at the end, as in ×¢×•×’×”, has no closing sound to hear.
+  { id: 'last', key: 'e', last: true, he: '×”×¦×œ×™×œ ×”×¡×•×’×¨', example: 'yeled', words: spokenWords.filter(id => edge(id, true).letter !== '×”') },
+  { id: 'finals', key: 'z', last: true, he: '××•×ª×™×•×ª ×¡×•×¤×™×•×ª', example: 'lechem', words: spokenWords.filter(id => FINAL.includes(edge(id, true).letter)) },
+];
+const LETTERS_FOR = ['×ž', '×©×', '×œ', '×¨', '×‘Ö¼', '×ªÖ¼', '× ', '×§', '×“Ö¼', '×”', '×¡', '×—', '×’Ö¼', '×¤Ö¼', '×™', '×–', '×¦', '×'];
+export const HE_VOWELS = [
+  { id: 'a', name: '×§Ö¸×žÖ¸×¥ ×•Ö¼×¤Ö·×ªÖ¸Ö¼×—', signs: ['Ö¸', 'Ö·'], examples: ['×žÖ¸', '×žÖ·'] },
+  { id: 'i', name: '×—Ö´×™×¨Ö´×™×§', signs: ['Ö´'], examples: ['×žÖ´', '×žÖ´×™'] },
+  { id: 'o', name: '×—×•Ö¹×œÖ¸×', signs: ['Ö¹', '×•Ö¹'], examples: ['×žÖ¹', '×ž×•Ö¹'] },
+  { id: 'u', name: '×©××•Ö¼×¨×•Ö¼×§ ×•Ö°×§Ö»×‘Ö¼×•Ö¼×¥', signs: ['×•Ö¼', 'Ö»'], examples: ['×ž×•Ö¼', '×žÖ»'] },
+  { id: 'e', name: '×¦Öµ×™×¨Ö¶×” ×•Ö°×¡Ö¶×’Ö¼×•Ö¹×œ', signs: ['Öµ', 'Ö¶'], examples: ['×žÖµ', '×žÖ¶'] },
+];
+export const syllables = v => { const { signs } = HE_VOWELS.find(x => x.id === v); return LETTERS_FOR.map((l, i) => l + signs[i % signs.length]); };
+
+// ---- stories ----
+// Page: [text, background, pictures as [name, x, y, size, extra], two wrong scenes as [background, pictures]]. A wrong scene shares a part
+// with the sentence (who, what or where), so looking isn't enough: the sentence has to be read. question: [text, the right picture, wrong pictures], pictures from the words above.
+export const HE_STORIES = {
+  cat: { title: '×”Ö¶×—Ö¸×ª×•Ö¼×œ ×‘Ö·Ö¼×‘Ö·Ö¼×™Ö´×ª', pages: [
+    ['×”Ö´× ÖµÖ¼×” ×—Ö¸×ª×•Ö¼×œ.', 'room', [['cat-face', 50, 62, 34]], [['room', [['dog-face', 50, 62, 34]]], ['room', [['rabbit-face', 50, 62, 34]]]]],
+    ['×”Ö¶×—Ö¸×ª×•Ö¼×œ ×¢Ö·×œ ×”Ö·×žÖ´Ö¼×˜Ö¸Ö¼×”.', 'room', [['bed', 50, 66, 52], ['cat-face', 56, 44, 20]], [['room', [['bed', 50, 66, 52], ['dog-face', 56, 44, 20]]], ['room', [['chair', 50, 62, 40], ['cat-face', 52, 42, 20]]]]],
+    ['×”Ö¶×—Ö¸×ª×•Ö¼×œ ×¨×•Ö¹×¦Ö¶×” ×—Ö¸×œÖ¸×‘.', 'room', [['cat-face', 34, 62, 30], ['glass-of-milk', 70, 64, 24]], [['room', [['cat-face', 34, 62, 30], ['red-apple', 70, 64, 24]]], ['room', [['dog-face', 34, 62, 30], ['glass-of-milk', 70, 64, 24]]]]],
+    ['×¢Ö·×›Ö°×©Ö¸××• ×”Ö¶×—Ö¸×ª×•Ö¼×œ ×™Ö¸×©Öµ××Ÿ.', 'night', [['cat-face', 50, 66, 30, 'zzz']], [['room', [['cat-face', 40, 62, 30], ['soccer-ball', 72, 74, 18]]], ['night', [['dog-face', 50, 66, 30, 'zzz']]]]] ],
+    question: ['×žÖ´×™ ×¢Ö·×œ ×”Ö·×žÖ´Ö¼×˜Ö¸Ö¼×”?', 'chatul', ['kelev', 'dag']] },
+  ball: { title: '×”Ö·×›Ö·Ö¼×“Ö¼×•Ö¼×¨ ×©Ö¶××œ ×“Ö¸Ö¼×Ÿ', pages: [
+    ['×œÖ°×“Ö¸×Ÿ ×™Öµ×©× ×›Ö·Ö¼×“Ö¼×•Ö¼×¨.', 'meadow', [['boy', 36, 58, 36], ['soccer-ball', 68, 74, 20]], [['meadow', [['boy', 36, 58, 36], ['balloon', 68, 48, 24]]], ['meadow', [['boy', 36, 58, 36], ['dog-face', 68, 70, 24]]]]],
+    ['×”Ö·×›Ö·Ö¼×“Ö¼×•Ö¼×¨ ×§Ö¸×¤Ö·×¥.', 'meadow', [['soccer-ball', 50, 34, 22]], [['meadow', [['dog-face', 50, 34, 26]]], ['room', [['bed', 50, 66, 52], ['soccer-ball', 56, 46, 16]]]]],
+    ['×”Ö·×›Ö·Ö¼×“Ö¼×•Ö¼×¨ ×¢Ö·×œ ×”Ö¸×¢Öµ×¥.', 'tree', [['soccer-ball', 66, 26, 16], ['boy', 26, 68, 28]], [['tree', [['soccer-ball', 58, 80, 16], ['boy', 26, 68, 28]]], ['tree', [['cat-face', 66, 26, 18], ['boy', 26, 68, 28]]]]],
+    ['×Ö·×‘Ö¸Ö¼× ×¢Ö¸×–Ö·×¨ ×œÖ°×“Ö¸×Ÿ.', 'tree', [['man', 40, 60, 34], ['boy', 22, 72, 24], ['soccer-ball', 55, 80, 14]], [['tree', [['woman', 40, 60, 34], ['boy', 22, 72, 24], ['soccer-ball', 55, 80, 14]]], ['tree', [['man', 40, 60, 34], ['girl', 22, 72, 24], ['soccer-ball', 55, 80, 14]]]]] ],
+    question: ['×Öµ×™×¤Ö¹×” ×”Ö·×›Ö·Ö¼×“Ö¼×•Ö¼×¨?', 'ets', ['mita', 'sira']] },
+  sea: { title: '×”Ö·×“Ö¸Ö¼×’ ×•Ö°×”Ö·×¦Ö¸Ö¼×‘', pages: [
+    ['×“Ö¸Ö¼×’ ×§Ö¸×˜Ö¸×Ÿ ×‘Ö·Ö¼×™Ö¸Ö¼×.', 'water', [['fish', 50, 74, 20]], [['water', [['fish', 50, 70, 52]]], ['water', [['turtle', 50, 74, 20]]]]],
+    ['×¦Ö¸×‘ ×”Ö¸×œÖ·×šÖ° ×Ö¶×œ ×”Ö·×™Ö¸Ö¼×.', 'water', [['turtle', 26, 50, 26]], [['water', [['dog-face', 26, 46, 24]]], ['tree', [['turtle', 30, 76, 26]]]]],
+    ['×”Ö·×“Ö¸Ö¼×’ ×Ö¸×žÖ·×¨: ×©Ö¸××œ×•Ö¹× ×¦Ö¸×‘!', 'water', [['fish', 36, 76, 20], ['turtle', 68, 60, 26]], [['water', [['fish', 36, 76, 20], ['duck', 68, 60, 26]]], ['water', [['dog-face', 36, 58, 22], ['turtle', 68, 60, 26]]]]],
+    ['×”Ö·×“Ö¸Ö¼×’ ×•Ö°×”Ö·×¦Ö¸Ö¼×‘ ×—Ö²×‘Öµ×¨Ö´×™×.', 'water', [['fish', 38, 74, 22], ['turtle', 62, 72, 26], ['red-heart', 50, 44, 14]], [['water', [['fish', 38, 74, 22], ['duck', 62, 70, 26], ['red-heart', 50, 44, 14]]], ['water', [['duck', 38, 72, 24], ['turtle', 62, 72, 26], ['red-heart', 50, 44, 14]]]]] ],
+    question: ['×žÖ´×™ ×—Ö¸×‘Öµ×¨ ×©Ö¶××œ ×”Ö·×“Ö¸Ö¼×’?', 'tsav', ['dov', 'sus']] },
+  rain: { title: '×™×•Ö¹× ×©Ö¶××œ ×’Ö¶Ö¼×©Ö¶××', pages: [
+    ['×™×•Ö¹×¨Öµ×“ ×’Ö¶Ö¼×©Ö¶××.', 'meadow', [['cloud-with-rain', 50, 32, 42]], [['meadow', [['sun', 50, 32, 38]]], ['meadow', [['rainbow', 50, 38, 52]]]]],
+    ['×œÖ°× ×•Ö¹×¢Ö¸×” ×™Öµ×©× ×žÖ´×˜Ö°×¨Ö´×™Ö¸Ö¼×”.', 'meadow', [['girl', 50, 72, 30], ['umbrella', 52, 36, 34]], [['meadow', [['girl', 50, 72, 30], ['balloon', 66, 38, 26]]], ['meadow', [['girl', 44, 64, 34], ['soccer-ball', 72, 78, 18]]]]],
+    ['×”Ö·×›Ö¶Ö¼×œÖ¶×‘ ×¨Ö¸×˜Ö¹×‘.', 'meadow', [['cloud-with-rain', 62, 28, 28], ['dog-face', 44, 66, 34]], [['meadow', [['sun', 62, 28, 26], ['dog-face', 44, 66, 34]]], ['meadow', [['cloud-with-rain', 62, 28, 28], ['cat-face', 44, 66, 34]]]]],
+    ['×¢Ö·×›Ö°×©Ö¸××• ×™Öµ×©× ×§Ö¶×©Ö¶××ª.', 'meadow', [['rainbow', 50, 38, 52]], [['meadow', [['cloud-with-rain', 50, 32, 42]]], ['meadow', [['sun', 50, 32, 38]]]]] ],
+    question: ['×žÖ´×™ ×¨Ö¸×˜Ö¹×‘?', 'kelev', ['chatul', 'pil']] },
+  birthday: { title: '×™×•Ö¹× ×”Ö»×œÖ¶Ö¼×“Ö¶×ª', pages: [
+    ['×œÖ°×žÖ¸××™Ö¸×” ×™Öµ×©× ×™×•Ö¹× ×”Ö»×œÖ¶Ö¼×“Ö¶×ª.', 'room', [['girl', 40, 58, 36], ['wrapped-gift', 72, 72, 20]], [['room', [['girl', 40, 58, 36], ['umbrella', 72, 62, 26]]], ['night', [['girl', 50, 62, 36, 'zzz']]]]],
+    ['×Ö´×žÖ¸Ö¼× ×”Öµ×›Ö´×™× Ö¸×” ×¢×•Ö¼×’Ö¸×”.', 'room', [['woman', 34, 56, 34], ['birthday-cake', 68, 66, 28]], [['room', [['man', 34, 56, 34], ['birthday-cake', 68, 66, 28]]], ['room', [['woman', 34, 56, 34], ['pizza', 68, 66, 28]]]]],
+    ['×¡Ö·×‘Ö¸Ö¼× ×”Öµ×‘Ö´×™× ×‘Ö·Ö¼×œÖ¼×•Ö¹×Ÿ.', 'room', [['old-man', 36, 58, 34], ['balloon', 68, 40, 26]], [['room', [['old-man', 36, 58, 34], ['soccer-ball', 68, 74, 22]]], ['room', [['old-woman', 36, 58, 34], ['balloon', 68, 40, 26]]]]],
+    ['×žÖ¸××™Ö¸×” ×©Ö°×‚×žÖµ×—Ö¸×”!', 'room', [['girl', 50, 58, 38], ['balloon', 22, 36, 20], ['grinning-face', 80, 34, 24]], [['room', [['girl', 50, 58, 38], ['crying-face', 80, 34, 24]]], ['night', [['girl', 50, 62, 36, 'zzz']]]]] ],
+    question: ['×žÖ¸×” ×”Öµ×‘Ö´×™× ×¡Ö·×‘Ö¸Ö¼×?', 'balon', ['uga', 'kadur']] },
+};
+
+// ---- recordings ----
+export const bare = s => s.replace(/[Ö‘-×‡]/g, '');
+const PH = { '': 'Ê”', b: 'b', v: 'v', g: 'É¡', d: 'd', h: 'h', z: 'z', ch: 'Ï‡', t: 't', y: 'j', k: 'k', l: 'l', m: 'm', n: 'n', s: 's', f: 'f', p: 'p', ts: 'ts', r: 'Ê', sh: 'Êƒ' };
+export const sylKey = s => `hs_${soundOf(s)}`;
+const allSounds = () => [...new Set([...HE_VOWELS.flatMap(v => [...syllables(v.id), ...v.examples]), ...Object.values(HE_WORD).map(w => w.parts[0]), ...HE_DAGESH.flat().map(f => f + 'Ö¸')].map(soundOf).filter(Boolean))];
+// Without × ×™×§×•×“ these would be read as other words, so the voice gets their sounds.
+const SAY = {
+  hw_mapa: 'mapËˆa.', hw_mita: 'mitËˆa.', hw_zebra: 'zËˆebÊa.', hw_tsipor: 'tsipËˆoÊ.', hw_glida: 'É¡lidËˆa.', hw_sulam: 'sulËˆam.', hw_nasich: 'nasËˆiÏ‡.', hw_chets: 'Ï‡Ëˆets.', hr_cat_2: 'haÏ‡atËˆul Ê”Ëˆal hamitËˆa.', hr_cat_q: 'mËˆi Ê”Ëˆal hamitËˆa?', hr_rain_3: 'hakËˆelev ÊatËˆov.', hr_rain_q: 'mËˆi ÊatËˆov?',
+  hr_birthday: 'jËˆom hulËˆedet.', hr_birthday_1: 'lemËˆaja jËˆeÊƒ jËˆom hulËˆedet.', hr_birthday_2: 'Ê”Ëˆima heÏ‡Ëˆina Ê”uÉ¡Ëˆa.', hr_birthday_3: 'sËˆaba hevËˆi balËˆon.', hr_birthday_4: 'mËˆaja smeÏ‡Ëˆa!', hr_birthday_q: 'mËˆa hevËˆi sËˆaba?',
+};
+// [audio name, text, true when the text is phonemes]
+export const hebrewLines = () => [
+  ...Object.values(HE_LETTERS).map(x => [`hl_${x.id}`, `${x.say}.`, true]),
+  ['hl_vet', 'vËˆet.', true], ['hl_chaf', 'Ï‡Ëˆaf.', true], ['hl_fey', 'fËˆej.', true], ['hl_sin', 'sËˆin.', true],
+  ...allSounds().map(s => { const [, c, v] = s.match(/^(.*)([aeiou])$/); return [`hs_${s}`, `${PH[c]}Ëˆ${v}.`, true]; }),
+  ...Object.values(HE_WORD).map(w => [`hw_${w.id}`, bare(w.text)]),
+  ...Object.entries(HE_STORIES).flatMap(([id, s]) => [[`hr_${id}`, bare(s.title)], ...s.pages.map((p, i) => [`hr_${id}_${i + 1}`, bare(p[0])]), [`hr_${id}_q`, bare(s.question[0])]]),
+].map(l => SAY[l[0]] ? [l[0], SAY[l[0]], true] : l);
+// The screens of the Hebrew reading section. ui holds the shared pieces of app.js.
+// Nothing here checks the child's voice: the child reads aloud, hears the recording, and then hears Tuki read the same thing.
+import * as L from './learn.js';
+import * as S from './speech.js';
+import { sayHe, silence, CUT } from './sound.js';
+import { HE } from '../data/he.js';
+import { HE_GROUPS, HE_LETTERS, HE_WORD, HE_WORD_SETS, HE_VOWELS, HE_SOUNDS, HE_STORIES, HE_DAGESH, FORM_NAME, edge, letterFace, letterName, sylKey } from '../data/hebrew.js';
+
+export function hebrewSection(ui) {
+  const { h, show, bar, userBar, picture, scene, roundBtn, makePerch, micButton, still, sleep, run, finish, save, home, heading, choice, shake, img } = ui;
+  const user = () => ui.user(), store = () => user().he;
+  let part = 'letters';
+
+  // ---- the menu ----
+  const PARTS = [['letters', '××•×ª×™×•×ª'], ['sounds', '×¦×œ×™×œ×™×'], ['syllables', '×¦×™×¨×•×¤×™×'], ['words', '×ž×™×œ×™×'], ['stories', '×¡×™×¤×•×¨×™×']];
+  function menu() {
+    const known = ids => ids.filter(id => store()[id]).length, due = ids => ids.some(id => store()[id] && L.isDue(store()[id]));
+    const tile = (what, face, name, ids, noun) => h('button.tile', { 'data-he': Object.values(what)[0], onclick: () => run(() => round(what)) }, face, name,
+      h('div.meter', {}, h('i', { style: `width:${100 * known(ids) / ids.length}%` })), h('small', {}, due(ids) ? '×”×’×™×¢ ×”×–×ž×Ÿ ×œ×—×–×•×¨' : `${known(ids)} ×ž×ª×•×š ${ids.length} ${noun}`));
+    const face = text => h('div.abc.nikud', {}, text);
+    const tiles = {
+      letters: () => HE_GROUPS.map(g => tile({ letters: g.id }, face(g.letters.map(l => letterFace(l)).join(' ')), null, g.letters.map(l => `l:${l}`), '××•×ª×™×•×ª')),
+      sounds: () => HE_SOUNDS.map(s => tile({ sounds: s.id }, h('div.abc', {}, marked(s.example, s.last)), h('span.nikud-name', {}, s.he), s.words.map(w => `${s.key}:${w}`), '×ž×™×œ×™×')),
+      syllables: () => [tile({ dagesh: 'dagesh' }, face(HE_DAGESH.flat().join(' ')), h('span.nikud-name', {}, '×“Ö¸Ö¼×’Öµ×©×, ×©Ö´××™×Ÿ ×•Ö°×©Ö´×‚×™×Ÿ'), L.dageshIds, '××•×ª×™×•×ª'), ...HE_VOWELS.map(v => tile({ vowel: v.id }, face(v.examples.join(' ')), h('span.nikud-name', {}, v.name), L.syllableIds(v.id), '×¦×™×¨×•×¤×™×'))],
+      words: () => HE_WORD_SETS.map(s => tile({ words: s.id }, face(HE_WORD[s.words[0]].text), h('span.nikud-name', {}, s.he), s.words.map(w => `w:${w}`), '×ž×™×œ×™×')),
+      stories: () => Object.entries(HE_STORIES).map(([id, s]) => h('button.tile.story', { 'data-he': id, onclick: () => run(() => story(id)) }, scene({ bg: s.pages[0][1], items: s.pages[0][2] }), h('span.nikud', {}, s.title),
+        h('small', {}, store()[`r:${id}`] ? h('span.stars-line', {}, img('star'), '×§×¨××ª× ×›×‘×¨') : '×¡×™×¤×•×¨ ×—×“×©'))),
+    }[part]();
+    show(userBar(['×—×–×¨×”', home], menu), h('main.top', {}, heading('hb_menu'), choice('×ž×” ×§×•×¨××™×', PARTS, part, p => { part = p; }, menu), h('div.tiles' + (part === 'stories' ? '' : '.wide'), {}, tiles)));
+  }
+
+  // ---- shared parts ----
+  const ask = (key, again, say = () => sayHe(key)) => h('div.ask', {}, h('h1', {}, HE[key]), roundBtn('speaker', '×”×©×ž×¢×ª ×”×”×•×¨××”', say), again && h('button.btn.small', { onclick: again }, '×œ×©×ž×•×¢ ×©×•×‘'));
+  let within = null;   // while this is a part of "today with Tuki": { before, all, leave }
+  const frame = (i, n) => {
+    const body = h('main'), perch = makePerch(), t = show(bar(h('div.progress', {}, h('i', { style: `width:${within ? 100 * (within.before + i) / within.all : 100 * i / n}%` })), roundBtn('close', '×™×¦×™××”', within?.leave ?? menu)), h('div.stage', {}, body, perch.el));
+    return { t, body, perch };
+  };
+  const remember = (id, found) => { L.remember(store(), id, found); L.log(user(), { he: 1 }); save(); };
+  const tip = (env, text, good) => { env.perch.tip.textContent = text; env.perch.bubble.classList.toggle('good', !!good); };
+
+  // The child reads aloud and hears it back, and then Tuki reads the same thing. Resolves whether the child read it:
+  // a skip, or silence, is not a success and is not remembered as one.
+  // With model: false Tuki doesn't read yet.
+  async function aloud(env, key, { model: after = true } = {}) {
+    const { t, perch } = env, model = async () => { perch.tuki.classList.add('talk'); await sayHe(key); perch.tuki.classList.remove('talk'); still(t); };
+    let did = true;
+    if (env.mic) {
+      const listen = micButton({ ...env, body: env.body }); let rec = null;
+      if (!ui.state().settings.auto) tip(env, HE.tap_mic);
+      for (let quiet = 0; !rec && quiet < 3; quiet++) { rec = await listen(); still(t); if (!rec && quiet < 2) { tip(env, HE.not_heard); await sayHe('not_heard'); still(t); tip(env, HE.tap_mic); } }
+      env.body.querySelector('.say')?.remove();
+      did = !!rec && rec !== 'skip';
+      if (did) { tip(env, HE.yours); await S.playBack(rec); still(t); await sleep(250); still(t); }
+    } else {
+      const read = h('button.btn.go', {}, '×§×¨××ª×™!'); env.body.append(read); await new Promise(r => { read.onclick = r; }); still(t); read.remove();
+    }
+    if (!after) { tip(env, ''); return did; }
+    tip(env, HE.hb_model, true); await model(); await sleep(700); still(t); tip(env, ''); return did;
+  }
+
+  // Choosing one card. Resolves whether the first tap was right.
+  async function choose(env, options, right, face, { hear = null, onWrong = null, cls = '' } = {}) {
+    const cards = h(`div.cards${options.length === 3 ? '.three' : ''}`); let clean = true, over = false; env.body.append(cards); if (cls === '.fit') cards.classList.add('scenes');
+    await new Promise(done => cards.append(...options.map(o => h(`button.pick${cls}`, { 'data-right': String(o === right), onclick: async e => {
+      const b = e.currentTarget; if (over || b.classList.contains('no')) return; env.touched = true;
+      if (o === right) { over = true; b.classList.add('right'); done(); return; }
+      clean = false; b.classList.add('no'); if (onWrong) await onWrong(o); else await sayHe('wrong'); if (!over) { await silence(); hear?.(); }
+    } }, face(o)))));
+    still(env.t); for (const c of cards.children) if (!c.classList.contains('right')) c.classList.add('no');
+    return clean;
+  }
+  async function opening(env, key, hear) { if (env.first) { await sayHe(key); still(env.t); } if (!env.touched) hear?.(); }
+  // A written word with its first or last letter in another colour, or with a gap in its place.
+  function marked(id, last, gap = false) {
+    const { part, rest } = edge(id, last), end = h(gap ? 'span.gap-letter' : 'mark', {}, gap ? '?' : part);
+    return h('span.nikud.edges', {}, last ? [rest, end] : [end, rest]);
+  }
+  const plain = s => h('span.nikud', {}, s), faceOf = last => l => plain(letterFace(l, last));
+  // The name of a letter is said whenever it doesn't give the answer away: for a wrong letter that was tapped, and after the right one.
+  const nameOf = l => sayHe(letterName(l));
+  async function answer(env, letter) { await nameOf(letter); still(env.t); await sleep(300); still(env.t); }
+
+  // ---- steps ----
+  const steps = {
+    async letter(env, { letter }) {
+      const x = HE_LETTERS[letter], word = HE_WORD[x.words[0]];
+      env.body.append(ask('hb_letter', null, async () => { if (await sayHe('hb_letter') !== CUT) nameOf(letter); }), h('div.letter-card', {}, h('button.say-letter', { 'aria-label': '×”×©×ž×¢×ª ×©× ×”××•×ª', onclick: () => nameOf(letter) }, h('div.big-letter.nikud', {}, letterFace(letter)), h('div.letter-name.nikud', {}, x.name)), h('div.board', {}, picture(word.img), h('div.tale.nikud', {}, word.text))));
+      if (env.first) { await sayHe('hb_letter'); still(env.t); }
+      await nameOf(letter); still(env.t); await sleep(300); still(env.t); await sayHe(`hw_${word.id}`); still(env.t);
+      await aloud(env, letterName(letter));      // saying it after Tuki doesn't show that the letter is known: finding it does
+    },
+    async find(env, { letter, options, again }) {
+      const hear = () => nameOf(letter); env.body.append(ask('lt_find', hear)); opening(env, 'lt_find', hear);
+      const clean = await choose(env, options, letter, faceOf(false), { hear, cls: '.letter', onWrong: l => nameOf(l) }); if (!again) remember(`l:${letter}`, clean); await hear(); await sleep(500); still(env.t); return clean;
+    },
+    async first(env, { letter, word, options }) {
+      const w = HE_WORD[word], hear = () => sayHe(`hw_${word}`); env.body.append(ask('lt_first', hear), h('div.row.mid', {}, picture(w.img))); opening(env, 'lt_first', hear);
+      const clean = await choose(env, options, letter, faceOf(false), { hear, cls: '.letter', onWrong: l => nameOf(l) }); remember(`l:${letter}`, clean);
+      env.body.querySelector('.mid').append(h('div.tale.nikud', {}, w.text)); await answer(env, letter); await hear(); await sleep(600); still(env.t); return clean;
+    },
+    // Matches the final letters to their usual form.
+    async finals(env, { letters }) {
+      const top = h('div.cards'), low = h('div.cards'); let sel = null, left = letters.length; env.body.append(ask('hb_final'), top, low); if (env.first) sayHe('hb_final');
+      await new Promise(done => {
+        top.append(...L.shuffle(letters).map(l => h('button.pick.letter', { 'data-big': l, onclick: e => { const b = e.currentTarget; if (b.disabled) return; sel = { l, b }; for (const c of top.children) c.classList.toggle('sel', c === b); nameOf(HE_LETTERS[l].regular); } }, plain(letterFace(HE_LETTERS[l].regular)))));
+        low.append(...L.shuffle(letters).map(l => h('button.pick.letter', { 'data-small': l, onclick: e => {
+          const b = e.currentTarget; if (!sel || b.disabled) return; if (sel.l !== l) { shake(b); return; }
+          for (const x of [b, sel.b]) { x.disabled = true; x.classList.remove('sel'); x.classList.add('right'); } sel = null; nameOf(l); if (!--left) done();
+        } }, l)));
+      });
+      await sleep(1400); still(env.t);
+    },
+    // Two forms of a letter next to each other. Each is tapped and heard.
+    async dagesh(env, { pair }) {
+      const left = new Set(pair), cards = h('div.cards'), key = pair[0] === '×©×' ? 'hb_shin' : 'hb_dagesh'; env.body.append(ask(key), cards);
+      const all = new Promise(done => cards.append(...pair.map(f => h('button.pick.letter.nikud', { 'data-right': 'true', onclick: async e => { e.currentTarget.classList.add('right'); left.delete(f); await sayHe(`hl_${FORM_NAME[f]}`); if (!left.size) done(); } }, f))));
+      if (env.first || key === 'hb_shin') sayHe(key); await all; await sleep(500); still(env.t);
+    },
+    async form(env, { form, options }) {
+      const say = f => sayHe(`hl_${FORM_NAME[f]}`), hear = () => say(form); env.body.append(ask('lt_find', hear)); opening(env, 'lt_find', hear);
+      const clean = await choose(env, options, form, plain, { hear, cls: '.letter', onWrong: say }); remember(`d:${form}`, clean); await hear(); await sleep(500); still(env.t); return clean;
+    },
+    async formSound(env, { form, options }) {
+      const say = f => sayHe(sylKey(f + 'Ö¸')), hear = () => say(form); env.body.append(ask('hb_syl', hear)); opening(env, 'hb_syl', hear);
+      const clean = await choose(env, options, form, f => plain(f + 'Ö¸'), { hear, cls: '.letter', onWrong: say }); remember(`d:${form}`, clean); await hear(); await sleep(500); still(env.t); return clean;
+    },
+    async vowel(env, { vowel }) {
+      const v = HE_VOWELS.find(x => x.id === vowel), cards = h('div.cards'), some = L.syllableIds(vowel).slice(0, 4).map(id => id.slice(2)); let left = new Set(some);
+      env.body.append(ask('hb_vowel'), h('div.tale.nikud', {}, v.name), cards);
+      const all = new Promise(done => cards.append(...some.map(s => h('button.pick.letter.nikud', { 'data-right': 'true', onclick: async e => { e.currentTarget.classList.add('right'); left.delete(s); await sayHe(sylKey(s)); if (!left.size) done(); } }, s))));
+      if (env.first) sayHe('hb_vowel'); await all; await sleep(500); still(env.t);
+    },
+    async syllable(env, { syllable, options }) {
+      const hear = () => sayHe(sylKey(syllable)); env.body.append(ask('hb_syl', hear)); opening(env, 'hb_syl', hear);
+      const clean = await choose(env, options, syllable, plain, { hear, cls: '.letter', onWrong: o => sayHe(sylKey(o)) }); remember(`s:${syllable}`, clean); await hear(); await sleep(500); still(env.t); return clean;
+    },
+    async readSyllable(env, { syllable }) {
+      env.body.append(ask('hb_sylread'), h('div.print.nikud', {}, syllable)); if (env.first) { await sayHe('hb_sylread'); still(env.t); }
+      if (await aloud(env, sylKey(syllable)) && !store()[`s:${syllable}`]) remember(`s:${syllable}`, true);
+    },
+    async starts(env, { syllable, word, options }) {
+      env.body.append(ask('hb_starts'), h('div.print.nikud', {}, syllable)); opening(env, 'hb_starts');
+      const clean = await choose(env, options, word, w => picture(HE_WORD[w].img), { onWrong: w => sayHe(`hw_${w}`) });
+      env.body.append(h('div.tale.nikud', {}, HE_WORD[word].text)); await sayHe(`hw_${word}`); await sleep(600); still(env.t); return clean;
+    },
+    async read(env, { word }) {
+      const w = HE_WORD[word], pic = h('div.row.mid', { style: 'visibility:hidden' }, picture(w.img));
+      env.body.append(ask('rd_word'), h('div.print.nikud', {}, w.text), pic); if (env.first) { await sayHe('rd_word'); still(env.t); }
+      const show = env.perch.tip; const did = await aloud(env, `hw_${word}`); show.textContent = ''; pic.style.visibility = ''; if (did) remember(`w:${word}`, true); await sleep(1100); still(env.t);
+    },
+    async pick(env, { word, options }) {
+      env.body.append(ask('rd_pick'), h('div.print.nikud', {}, HE_WORD[word].text)); opening(env, 'rd_pick');
+      const clean = await choose(env, options, word, w => picture(HE_WORD[w].img), { onWrong: w => sayHe(`hw_${w}`) }); remember(`w:${word}`, clean); await sayHe(`hw_${word}`); await sleep(500); still(env.t); return clean;
+    },
+    async which(env, { word, options }) {
+      env.body.append(ask('hb_which'), h('div.row.mid', {}, picture(HE_WORD[word].img))); opening(env, 'hb_which');
+      const clean = await choose(env, options, word, w => h('span.nikud', {}, HE_WORD[w].text), { cls: '.he-word', onWrong: w => sayHe(`hw_${w}`) }); remember(`w:${word}`, clean); await sayHe(`hw_${word}`); await sleep(500); still(env.t); return clean;
+    },
+    async build(env, { word }) {
+      const w = HE_WORD[word], slots = w.parts.map(() => h('span.slot.nikud')), tiles = h('div.row'), hear = () => sayHe(`hw_${word}`); let at = 0, misses = 0, helped = false;
+      env.body.append(ask('hb_build', hear), h('div.row.mid', {}, picture(w.img)), h('div.row.slots', {}, slots), tiles); opening(env, 'hb_build', hear);
+      let order = L.shuffle(w.parts); while (order.join() === w.parts.join() && new Set(order).size > 1) order = L.shuffle(w.parts);
+      await new Promise(done => tiles.append(...order.map(p => h('button.pick.letter.tile-letter.nikud', { 'data-tile': p, onclick: e => {
+        const b = e.currentTarget; if (b.disabled || at >= slots.length) return;
+        if (p !== w.parts[at]) { shake(b); if (++misses >= 2) { helped = true; for (const c of tiles.children) c.classList.toggle('sel', !c.disabled && c.dataset.tile === w.parts[at]); } return; }
+        b.disabled = true; for (const c of tiles.children) c.classList.remove('sel'); slots[at].textContent = p; slots[at++].classList.add('full'); misses = 0; if (at === slots.length) done();
+      } }, p))));
+      await sleep(400); still(env.t); tiles.remove(); if (await aloud(env, `hw_${word}`) || !helped) remember(`w:${word}`, true);   // building it without help shows that the word was read
+    },
+    // By ear only: which word opens or closes with the same sound. Every picture is named, so nobody has to guess what it shows.
+    async same(env, { word, mate, last, key, options }) {
+      const ask1 = last ? 'hb_close_same' : 'hb_open_same';
+      const hear = async () => {
+        if (await sayHe(`hw_${word}`) === CUT) return; await sleep(450);
+        for (const [i, o] of options.entries()) { if (env.touched) return; const card = env.body.querySelector('.cards')?.children[i]; card?.classList.add('sel'); const cut = await sayHe(`hw_${o}`); card?.classList.remove('sel'); if (cut === CUT) return; await sleep(250); }
+      };
+      env.body.append(ask(ask1, () => { env.touched = false; hear(); }), h('div.row.mid', {}, picture(HE_WORD[word].img))); opening(env, ask1, hear);
+      const clean = await choose(env, options, mate, w => picture(HE_WORD[w].img), { onWrong: w => sayHe(`hw_${w}`) }); remember(`${key}:${word}`, clean);
+      env.body.querySelector('.mid').append(h('div.tale', {}, marked(word, last)), h('div.tale', {}, marked(mate, last)));
+      await sayHe(`hw_${word}`); still(env.t); await sleep(250); still(env.t); await sayHe(`hw_${mate}`); await sleep(900); still(env.t); return clean;
+    },
+    async edge(env, { word, last, key, options }) {
+      const w = HE_WORD[word], hear = () => sayHe(`hw_${word}`), what = last ? 'hb_close' : 'lt_first'; env.body.append(ask(what, hear), h('div.row.mid', {}, picture(w.img))); opening(env, what, hear);
+      const clean = await choose(env, options, edge(word, last).letter, faceOf(last), { hear, cls: '.letter', onWrong: l => nameOf(l) }); remember(`${key}:${word}`, clean);
+      env.body.querySelector('.mid').append(h('div.tale', {}, marked(word, last))); await answer(env, edge(word, last).letter); await hear(); await sleep(900); still(env.t); return clean;
+    },
+    async missing(env, { word, last, key, options }) {
+      const w = HE_WORD[word], hear = () => sayHe(`hw_${word}`), what = last ? 'hb_close_fill' : 'hb_open_fill', text = h('div.tale.fill', {}, marked(word, last, true));
+      env.body.append(ask(what, hear), h('div.row.mid', {}, picture(w.img), text)); opening(env, what, hear);
+      const clean = await choose(env, options, edge(word, last).letter, faceOf(last), { hear, cls: '.letter', onWrong: l => nameOf(l) }); remember(`${key}:${word}`, clean);
+      text.replaceChildren(marked(word, last)); env.body.querySelector('.cards')?.remove(); await answer(env, edge(word, last).letter); await aloud(env, `hw_${word}`); return clean;
+    },
+  };
+
+  // what: { sounds }, { letters: group }, { dagesh }, { vowel } or { words: set }.
+  async function round(what) {
+    const from = show(h('main')), mic = await S.micReady(); still(from);
+    const plan = L.hebrewRound(store(), what, mic), { right, total } = await play(plan, mic);
+    finish(L.starsFor(right, total), () => run(() => round(what)), menu, metLine(plan));
+  }
+  const metLine = plan => h('p.nikud', {}, [...new Set(plan.map(s => s.word ? HE_WORD[s.word].text : s.syllable ?? s.form ?? (s.letter && letterFace(s.letter))).filter(Boolean))].join('   '));
+  async function play(plan, mic, day = null) {
+    let right = 0, total = 0; within = day; plan = [...plan]; const missed = new Set(); let far = 0;
+    for (const [i, s] of plan.entries()) {
+      far = Math.max(far, i / plan.length);        // the bar doesn't go back when letters are added
+      const env = { ...(day ? frame(i, plan.length) : frame(far, 1)), mic, first: i === plan.findIndex(x => x.kind === s.kind), touched: false }, r = await steps[s.kind](env, s); still(env.t);
+      if (typeof r === 'boolean') { if (!s.again) total++; if (r && !s.again) right++; if (!r && s.letter && !day) missed.add(s.letter); }
+      // Letters that were missed come back once at the end. The stars and the memory keep the first answer.
+      if (i === plan.length - 1 && !s.again) for (const c of plan.filter(x => x.check && missed.has(x.letter))) plan.push({ ...c, options: L.shuffle(c.options), again: true });
+    }
+    return { right, total };
+  }
+
+  // The child reads each page without a picture, shows that it was understood by choosing the picture, and only then Tuki reads it.
+  // After a wrong picture Tuki reads the page, so nobody gets stuck. One more question comes at the end.
+  async function story(id) {
+    const s = HE_STORIES[id], from = show(h('main')), mic = await S.micReady(); still(from);
+    const n = s.pages.length + 1; let read = 0, right = 0; within = null;
+    for (const [i, [text, bg, items, wrong]] of s.pages.entries()) {
+      const env = { ...frame(i, n), mic }, key = `hr_${id}_${i + 1}`, page = h('p.tale.nikud.he-page', {}, text), hear = () => sayHe(key); env.body.classList.add('reading');
+      env.body.append(page); if (i === 0) { await sayHe('hb_page'); still(env.t); }
+      if (await aloud(env, key, { model: false })) read++;
+      const head = ask('hb_fit'), fits = [bg, items]; page.before(head); if (i === 0) sayHe('hb_fit');
+      if (await choose(env, L.shuffle([fits, ...wrong]), fits, ([bg, items]) => scene({ bg, items }), { hear, cls: '.fit' })) right++;
+      await sleep(500); still(env.t); head.remove(); env.body.querySelector('.cards').remove(); page.before(scene({ bg, items }));
+      tip(env, HE.hb_model, true); env.perch.tuki.classList.add('talk'); await hear(); env.perch.tuki.classList.remove('talk'); still(env.t);
+      const next = h('button.btn.go', {}, '×”×œ××”'); env.body.append(h('div.row', {}, roundBtn('speaker', '×”×©×ž×¢×ª ×”×¢×ž×•×“', hear), next)); await new Promise(r => { next.onclick = r; }); still(env.t);
+    }
+    const env = { ...frame(n - 1, n), mic }, [q, answer, wrong] = s.question, hear = () => sayHe(`hr_${id}_q`);
+    env.body.append(h('div.ask', {}, h('h1.nikud', {}, q), roundBtn('speaker', '×”×©×ž×¢×ª ×”×©××œ×”', hear))); hear();
+    if (await choose(env, L.shuffle([answer, ...wrong]), answer, w => picture(HE_WORD[w].img), { hear, onWrong: w => sayHe(`hw_${w}`) })) right++;
+    await sayHe(`hw_${answer}`); await sleep(500); still(env.t);
+    const good = right >= n - 1; if (read || good) remember(`r:${id}`, good);
+    finish(L.starsFor(right, n), () => run(() => story(id)), menu, h('p.nikud', {}, s.title));
+  }
+  return { menu, play, metLine };
+}
+ID3     #TSSE     Lavf60.16.100           ÿûPÀ                 Info      U  F3  #&&),/2588;>ADGGJMPSVYY\_behkknqtwzz}‚…ˆ‹‹Ž‘”—š £¦©¬¬¯²µ¸»¾¾ÁÄÇÊÍÐÐÓÖÙÜßßâåèëîññô÷úýÿ    Lavc60.31            $¤      F3«'                               ÿûPÄ  ¸"ç¤ Ace¦X $¤šr H  |Áðp€|Áðpvƒàø>ñ8žŸÁó@ƒ¼ŸðÿàƒâwüÁ÷ý`ûÿø| Pkê_;ÖvÀ×¦HšùÈR2Œîî¯v¨Ò%‘-ñ]]2érY¯2o$Ù²Ä‚mo}±uû&/ÿõEô³ßeþG¡Hv¤É”ÈÆ¨(a f*˜©ÝK}–9Åw}Ò,†®ãú!A ÿûRÄ Œ}ÕÆ ',7 üDPÌ`N`?@J©÷,¶¯îGF)K·[oE´iñé´Š=WÿÆ}_ý½.ÅGˆÄƒ HH¯ˆ |èÁíR ”.#ç\3É¸eÅ0nñIÀ5B NñšÆ†8Å–V'‰e¿0'¨˜åù’!ùº~6’3IEßôÞæ¢*OŽrˆýò<ÝPHÊÿÙüªR!ä´‘¿ÿü»Aòk(Ó* €` d%A(kÿûRÄ ‘#e½„ 	m¡-ôó	êL½´qY3L€eÜ|âM¤¶iìˆÊA¸¥K$`øž((qïP8¾/›ê+›qÎ/õÿÿÿ§K5üLÊ2×1]¢ÄÃýñþŸõÔ5îö¾÷¶þç;6ˆ	¢RÇÉmz…¸bÆ‚>ÏU±7ˆkQBPXâDôäòDlƒgAÊM6›ÞA~¥*€0œéÿÿZÕ·gjëœ–¶O«ý–b<ôPGå]BÿÿqA„ •;Õ¡€
+HjàÔ„|êÓÿûRÄ u%gŒ0iÙ‹k±—á‡cŒ¯Ï¡å£&ø”¨ã,Ó
+×–“ÞûÄ¿û1Œd‹µŒ‚š´ŸþYùCéÿàw…æÖ!£	3©œÖÓ2o‰NÝõ>.Öx½qïí`
+É|¯›s"*ç#a%¸–u%¡‰ÖâŠŠ¶Ñ]%ñ[•²Už0æO¾•Ôû¡×VÕD}sÚŠ,[ÿÿÿòòší'VTµÚÂg-
+ãþõWªðq³?¬ôSÿŠ°@RŠt lÉ–ÿûRÄ€¡#eì,Qj¤ì5”
+)Bº¿¦*Tl.íšú~ã¨!ÕvdÈ ‰ùˆ‘jIw¢•AµQªi[¡Ò #º>ßûÐŒ¾ìR¢¤•ÈPç±*ŽßG)ˆÛ#êéìb»tAÆk¡Œ¦©!5@0,cë432þˆŠ&J@2†ÇášÆÊó{¿7E6E„æüx¨þEk§èWˆ¸üxÐuÎ—%^íb»UX®Ê‰:IYžÏoþ“f±ŒëÙ¾Eì¨‚Ä%í-P!wXcHŸ¨	›OÄß{ÿûRÄ€ «iì	Ix¤­´Á™y)å*Âà9þLÆe¦Jáä‹ çä¹Ó±4g’òN	—,*u²Y¡ âb}{ghgð%Çr¸žrÉ¥i~ÏøüÀðøÿ‹û6Û4‡uÅÄá  ÛÆ¢ßÉŒ±¸µ"°2;×2ïM’}}²}QK¨k8	$X-<z³§êK1Ò!ž·ÞÁÝë¦­z-Œ¶ÜmËbôú¦C/'_qÒ}¾WÄÂGªV†‡fd[Z ÍÿûRÄ€°Ywì<Å}¤.<ö±¸¤-FÅ(ÍŒjb7—*„xBÀv^*—ÞÑE¿7±0Pö!ÌE$8ñ%9›ýÓò
+§·ñäîý—€nê¬ÅvBV;K÷—L$ÝÿÿÿÿÈš»É©gö   OQÁ`‹˜(ð–rZ?.Ž*Ülñ#Í7½Èaø©½ª"Ÿ–¨O
+‡HH”×¥ÛVd°Œ_±oŸ)ùO#:ÔN€žPÛˆ/J3Ê]UZ'{X~ŠVUc(ˆÿûRÄ 
+ä§qíOg$l½•ŠIÅ–#x´01Þ8´
+˜ÀúPÅõzaøJÓ/·GÎ56íOñ H!Ñ«
+p¯W*Í§±Kì‚ÄN‚¦l¶**p¦KWòäCT•‘›7`îð1Ëª.ÈXzh¥ °*-¿–{QÚäýçÔL« ÍÓM¬Ùßsø´”ðŽF4¥0ÍE¶Ìò9’‰+rþj•þËîÕÞdZ¥ïc>uzÉŽå´4	2ƒŠB¦†u´?\–DÏÿûRÄ
+€
+óiìPC$¬µ‡ˆ±$æO›i«W¬ Y.,Rq,2£umç
+%´èqŠ€D")Iý˜î„³¥Ñõ×ôÿ¦Ënì3§u’¯Y"ó× ƒ öÄ—J@lˆ›û¸~ÂtZ$Iü!r“àÂ•ÎÔî­PÂQfWu?GW%¹ö(Š”)«ËÔ»µòÍ_fïÓ§™’VåíÕ©N¨ƒ´¯å@H.@` ªÌBh ™X,--!%ŠË
+‰a¾”¼ÿ5"ÿõY—r<a$¢Á9ÿûRÄ€
+A_¬$aÉJéµ¤Œ¡Šešº{ÂuxG¥Ù:ÉÚ~—O™·r÷,Ö¤îÄÿŽ\xÊ• 8«’è  `¡ªëwJÚ!³"šÃÌÅ¥€B?€ÃS™äû^”ç”¤A€¨ÍIˆ3‰+¸Ónimÿ(³lkmü¦
+.ù”ÞUÙL4©´»`Úâ I¤“GD ~4jíeÀ­qXs¢ê@åƒM#
+Á-*†¿ÕYšeyG.exŠ:ÝÆ•iMÏµLé×V›GsëíVÉsëÿûRÄ# 
+i);­$«!K%$åÄ”¸—ÿBúVÂl$¡1ÃÅ@—¿©U£ŒÅ“I $GÕŠf
+W 2¤è©2&¬…ÒÞÌm#,â’–èe²hÊgÕU
+Ì}Šöf³"t+.UG•W¹ÝävÿyÑÙ/šèj€§ŒYÕ–PçñŠ¢	… ¸8iL±¦5øŒ–¢²êô—ñˆ4QO3´d‡„)
+RÍZ%}æ9?¤Û‡àh¸ö¼Ò€¡à)’É@Ãk¦•³÷Yo™ÿÿx ”È(¶œqÿûRÄ. 
+t%5Ô F&ä÷;      ¡Ü`hyx`!Øzœ7ÍÉr)¢ÓI6Ú]„àH°â'	ñÞ'¨† ³–2dPÌe…AA$9Ã,H‡0ˆŒÁYx€—È˜¥¦)@ÄIHP.$µ$Š&I-i#I¡ê]#stÝÙ:RÛ½íš&ƒ·g«ÿì£CDçÝôKU‰ôû}¾ÖfÐìôz K¸ó`GÒ2—Ëj]a[Ö¼¾-/Ø¹•Q,\S¡Ðw„HOÿûRÄ {¹‡€M$o?° dÐU†›Äú½ŸU³QÐ†Dâ2[.¥£ÖOC¬èmU¡äïý1›[ïô¹/sÄ
+Ïº}çûýý5xê¸¬lÿýS×ãýÿ¬S¿Ê½Æ>“nù>Ã©[—Y•DJ@™Î« ²˜.]$3«–_‰U*OÉéàJêìêîg2µr³*[1M!B•ŸîêŽÔsXìp)„”ejºþŸ—£®òén·¢ý"†æéU2Ë¤ià¨ AI¸×BIÁþÌ†–ªôÿûRÄ 
+@—s‡°jùL)y¶qñèò`ã¦ÝƒíaaMU}T×ü³=ÆXÕV}Xxf>Tºûsò—ÆÖu¹Oóé¶.ò»ÿZØ’	G0 ¼3Kócr_Áø8ÐÔ{-œÿ¨%(…‡ÖGTæd¤Ù%VàÝH	b‰8U?ç
+…î—#¢äüI÷aÿÿö$ÿ8‘TÕ*º€€›–ƒæ¢Êåé
+ÁÀTF@nÑ©Ú"¬g¥	FàÝÆ–ÄàÝ »4­ÿûRÄ 
+lGCN0ÃIQ†èµ¶$JÕ#™…ŸÍ±9?^×ÐãÇ­öåcÎ‰î(ã?šólŸ×þÿ@'$Ž¤›qÆnà!WÒ$Þ9b ö‚õsÇÜ6aFØzÐÀÅY Yjª– ªç%þÓ@ê¯úT­¬½Øª_+Ýûßúß…_Ø ïí¿øÿÿQÍj SE,N NÒL}äïèHŸ±ž7¢òX7-Ç‰bZ'ÛüHª3PF:Þ"2uG]yß…3/ÎÍ†ï?ÿûRÄ  
+dÉG­°g)þžé¥¶=úá*B:ùˆ…Ûy–Þ[<æß½‚µ7]"†	‰¯¦!¡¢ç~u,x™è5Œ©¹QK­¼Ù.8Ø(3Xêý¾Ë)¥aI(6RÕ"›OwoýnI¤ÇÿûÒ–½qHÛ½+ÒEà-+1òÏO5`<€ÆçŠÉ&˜@Õ©Š[RÃ³^Õw™JGàe¿ÞCóþ˜»ú"p
+N„­n¦š0±]°áýÄR.£†Çq¸ˆ\–yyÃW%cÿûRÄ€
+È÷IN$­AE©iÍh¥›÷ÕÔD·@H²¯=ÏJ!©ý)õtAW( Õläe«èDØËª4]VÃ?ýÝéb£€ AäÁ”EÊ”È0h@ãÝöÌÞÌª»û×ÿÃ¸Y0p•,ÐÝ¼v…Dïþ5üƒl‡MVvàùÃ±A ?þøÇÚ<L!ÿ=0º  ›‰O¨ãåt†U#ux‘X<Ü)Š@ÂÂ l÷0…¾d0³£×êSÿ¡¿YYZßèåo[XÃéÐÌc™ÑÿûRÄ€	'eŒ¤§1=ëµ£
+KªkÈØ™ugfåéþ$ë $ÑÕkE ³9RØ8(Á$-J÷9Íyy6ž¥t™©E#0KÙàL6“‹ª2¬
+*´¡ìgºËª){«2:ÕöûUZ¿ù¿¦ˆÇ¦ª@ c¶UlI «Wx2ÑðÝ€NIq/€pëEN%WÏ—‰`¨2‰8{3äÝ«ÕX_X»V@M3>ñq6#lé”…VCyÿv
+vTS/ëÿz”’¨++0)Ë"µXfeâ-ÁÿûRÄ.€
+÷_¬°M?,µ†	¦ ,X¯VUotkl‘Âà0`…O*±	k]/¢Å—ÎÕ£µœ­vEn²r·ÿíGAMG*÷£÷ú”@Ò—ùk•ä’Œ†ÀÆ† Š&]	„øO°QaöR+õd‹MA AÖX\ö_MOÊnŠêêc³ !B/eV_%ÓÐ§ÿú}îjDµ¿ÿÜ+!¨	°\¶¹£Ú% RoŠ^€vƒX'·‰«†õz$Gì&[ØöþÂ¥ÿûRÄ<€
+$÷DnàEB­5†ö1E‰ƒ/¹ÕìS­U«s7ýL§Ÿ•Žìÿÿê¨îà°à†VÏöäéDš0UhT[vi82ŽÅµ´¤F³£:Xc=l{9%¡¾;e1÷îÃGÒ¨Dc
+!]È{çCº5;ÿí,«úÔz³÷%Ûò—àfõñ ²I³r[QN,ŒA4K°šLåÜ’fO>¤ÐëWšÎüMÓ%phªbS¡
+ï©ÿÿ_ú­VFÞŠŒô]WÿûRÄI€
+÷kì<¥±Glõ†–Ü®Au—«ø¶&Cœ=`&rÛh$€…³°Ï•Xj 02§ÖÞDkÂœcíOÀCñ†äí{åÃ¡ÁS‹™Y'c:=g[²ø²_Éyp:h^á¿XD?þ³òüÚf%ß>=G+@
+
+¨	!Uið1ìYO9)rl‹ž÷1¶U&wBè.¸á¨š€6¾þYÜ¿·%µªJ~–ÐŽMXr„’ÑG*™‘Ÿ]M#²¼YõÿûRÄV @{w§±òqˆk¥œ18bÊÞmk*Á+Í‘b¹Ç
+*   °Ž`ùAKª Ùã”=°ø¶J\µ‰qFÆ™h( #’œ(ð24„ #‚„8‚0ÔàÄYíC„ïo x}kÌ\šj 	ïšJÔ @”ÅI	‚£n€8™…“†JžE3žN¬J’’™ÈC[PâqÑi$ªTÚ‹Af¬ã•3ÿôµ¿D¾Ý}¿VS;#/þÝ©Þº£Yç­¶SÀ¤I)nŽP«ÆÿûRÄU€
+4qg¬<eÁ9$®4ó
+JÂk” ëñÂož«>Hd¢tcØ“H,K¡êÔø’àˆ)”M³:·Ûª‚”Ä“ž;¼N‘è
+IúÎýq	!Ù ÓY-ÔT„®qxÞË©‰\‘:=‰ÅXJÁ! î<[¸÷êÞ²œôÕ ª¹ý?õé©äº®Š¤q'#¬†ž9ˆ1±X÷’þŠ ¢€	0-rð‡†¸ÒQÀ!¨ÀìIE&leâ °×q;ÔÁáÿûRÄc€	Ð—q§”sBm´ö
+®£Uš'æ×6û=óé¯ýirœ,«ª½ÿþ·DŽ°ÂÅ†‹ó*uzuÐ $Ø."˜¦€eÍQ2\c*~L€Âf…¤t˜Ò'•¿|Œ«¢Õ¢"±V3ùwË—ž°vâ «âTUl.|÷•½p™`í* 
+  À.% ŒÐI‡ãÉš€ŽE¯«9¿,ÊgŒ	+}•µB 3²^TÅ@è­®îòëpàaKº›®–‘î›ÿûRÄr 
+$õm§ˆs‘?’¬õ”•6eÿôgc+˜é ˜÷ü‚XBÖ›­ËQLQ ¿E"Ï¡µ¡ÖW¤ç\WåÛØ¥g•ÂÂ›)³]Î‰† ºÚå8
+# Mßq3¢Ó€è0OÔ<Áæ5_ëÔ°Û–•aZO:íEÀ†­Ñ'Åœå¨â§Ñ†×¼‚¹©ùaù ¦(Vú¬i±R›äÌ<CMyÔ"Ï}êÕ:¯WdÍDÕÛÿÛ;Fj¿úe„Í6ðŸÔ"}$Zjä@< (^ÿûRÄ€
+ÓI­ä£ÁAìµ‡¨~Tà»jÜ"¥5C²!4ÐF¦ü©tè—ûS…B1Ks-:j{ðuƒ\ƒç&:@“¹:€Àp¢þçÎw%GÀ#ÂpZß€­s_þ#F¹V@¡,¥Yâ™ &EèÕPqR h8Æfó¿I¤@ˆU,¡¯„³Ô¢=]÷î¾ÌüåH½eÓ¼TÊÉ6„)¨è¾ÊÖ!$%îï!ÍDd%¤ú½„¥îK#®Bt`ãîæè "ÐäU„’dL`ÿûRÄ (ñg¬<ç±Séi²¦PA.X‹Yœ‡˜ÈŽŠpÛs°0Ñú¬†Ôb“Ôt ›t¸xÒDC ¸Ãd0žfŠåÁ5*°ÑÆq…Íƒ
+TýVmÞ­×jOaaÔhWD75c$N#ò‰Y¤ÔöËÞ¥rÜÓ´ºõìPüÝ–’,HÏ£g!c:N~)Y©
+vâ21£¤Ð¤ù‚-ÐÅ¶ªq!&wç½­ñÈÇÕöiØœ.ªQ9X(
+2<1
+©|UÿûRÄ” 9#_L°Or(¤¬)”²º‡ñmRYõÿ»+_s5s¤T$ón›,'Á6ôH<S ÈB;8ÂÈ@(4”¼X½«ÒÛ\m¶€P3|}#–”PÑgMÔ'êQ"†«Q‚
+@ jjÇÚÍYHû¿³(A»6_sKQqÉRÔ,ÎÊÏ3½6íTÑµúýíÕ¼ÖûƒjOÿM%ˆgs}Y(€¨å\ÃÄ3p\ r=<®Ð—Ž€Ž¡xuJ9˜ô•AÒÎÉøRT¡á£Á"®-ÿûRÄ| ]7mG¥ùK$¯4ñ•þ	H¬ìî°’@ÐðTK•ÓHa0ð8Ol‘“ÿ@>.§í±5öü@òx¬3•$‚kBlU˜bV„ÚOñN›±IÐn²sÿÜmÎ?ü?œ<j~ë–e×¿©È}wÁ\»ËU oü
+0È‡‡•œ5×}Â}m¼ïä½Þƒ¡¹¨.Ði)ÚvòuWLqU˜`²2€µqu9éR\ÛQ!p‚ÌvpwûÒµ¾õÜ|Ús­ ŠÿûRÄ{ 
+TSQí0ÃaFŒ%UÜ16ãET­… H   28‡0|:dµ0ì><2(Œ áÀpÚ( ¬é’0Fõ¿ÑæDà„å% ¾hV¹mPÂ{±3–ã¡•Í‘ª¬ç6˜2ô–(ÓˆCì.ß!ŽÎ%ø‰4‘–‚þÖpp¾uë¬Þ+‡Œ‘›"À­µõâgÿxòÓSOhsÿ÷ÿúùÕõ¿ÿÿûRØ$ÆÛY¸”n2Ðd2" »Òú5,•	ˆ—²‰—M×LÆÊÿûRÄ†€	ÐC35Ó 
+i¦%÷:ð Å!þ[¡E»:É+‚¦B{!o$æšÒ€-¾-îq›ÈHb¡‚#õlSåôõ£cŸ³ËªÛ!AdgûÏƒFõŸîžEŸ©&Ó\XÓKÔ¾)¯Y¾Lw–V)àE|ùªò¶Á|Ì[=]Î™ßtõœËÃÆjÓ}ôô…¹ng3—,¨¸H$šDbRÞe³¡ð‹„Ô<ª1 …ä0D8qT@ A÷€	»wæÛ“ö+¯ßê—´JUHŒ3~_÷-iÿûRÄp ]7c¹‡€Oí?ž01sûVÂ§€Ÿ~£Ð¥!‹¼ÆDY¨¨ÈÊ]•….L:¿™Rî¥(64 \@1Ftâ©jÙù>ÒãâSJƒã2Ëì¡Îb™…¡þ†^Žˆgé:ëuÑ«Ô¿ä£i”îOV;Ñ{–Ah LŽ72-HK·(Ì±¾ƒÞv´é[`µ¡¶íš¾A`Ù™ƒØþMå`WL¡€¸ùÑ)f39Tpwÿê·æît!ú=Š¨Š×ýwÂÁ$²A(£Ï‡¡–7ÿûRÄV€9%eì0IéQ«ý„	©]W˜ˆR­¶9–e´ÊKEÌ7N4Ù vØd«SöbÍ7CO™Ç³ˆ").ÊŽ&‹+?ÿ×ß]„ºš”IåOú£©ÑÊÆ9ZÞ³‰%Þƒ@ÿû0©„›¨vl é§*¹]n”Âˆº`Ø!;dÜÉcïU˜mÞ¿d‰Z­×-D¿÷ÉVµ¢cIsÑR†;\ï¦{*#­Ží¢+=ºÌ*UªªRè„ÉÒ4ÍT‘bš+µ‚lÿûRÄ]€
+-iç°§YJ$«u†Zv•Q¬À–nUH°ìþì.{rŠ‰æ%½«tc2Ž"FŒóÖr¶
+ƒÓfÃ¢e7Á°À(zQø„sHˆ ²Ì—]œ¹|wq† #¡PÆ¡SgvX€ÂÒ·JÇæfõ£×iÁå.Þ›Ë@v-[ÿÿöUg¤­tV(“•ÿn²ßü©Ô¶–¢ÂBìbÍ )f¾É$iAYè¶^ˆ+¬è$ò$ÙTÑ0~*	¢š‰ŒØçrÛEØ…:‘ñ‚ÿûRÄi€
+dyUí0JF$ê}¦ùÏõp‘ïor³Àè*p,† žÏBTý
+IžòIpðä ãÐ°
+kÓr6€*˜Èiõ°p±¦Ë¾¦Ð[3ts»Nÿ2Fà½Ò§å!ÜìN¥e˜1¿Øõ;×X…› J‚ÂR$Ð<HŠfù‚ ¹‰…hÅ£Q¢Õ &Ð-+,ív–ÈÀ ß4T£T9S$ö0ä0
+yÌ(T	[Pl(ØÙÜšÀ·Ó¦$Ô—A1PõÙF	#ÑÿûRÄu 
+Pqc¬<e±K
+)ª¶À Î%µGfâðl4¶àÿ,»¯d&™Ä²Þ»pÍ4&‡âXåŽîü–ÔFíõNg¿1ìêaZÜb5&ÎQ?rÔí^:ð\Í5‹øÿã”_u°çrí]cøwÿ¿x ¤ ¸œ±¶ø—Ç:3¤!.ƒË†¬Ows_1ñÓ”(£È&ÄÆ2‚”@ÈÓUˆAq3µ*eíõ7TM?D½j£Ij:‡†ˆŽê–­–T8 ãoWõ ;¤p àA)­`#©”—‡ÿûRÄ€ XýO¹¼ L¬7²P:¨t?FìönNô%mœÖàöRB0‘(S\‹Þ¨u‰óç¦©h*ñiûmÿù~êÆ!¶×½NŠôÿÙ\€Å¸€ €R$˜^‚ Ú,ÜÁ‡I¶”ºöw?}|5†¤e ³Çƒ´¡ì•÷dÉÄ€  Ð‡È7Y '_bŠ|Tu­dþ}wÔ«0Å	dfJrY‰ÌZPZÔcÓK!jÍPï9¿êß7Î<H—º¬ýÿûRÄg 	ðÿKM Q	)êé£ÒåÌ÷K1Ð±¢æ&ˆcc†6OÿÿýIÜêFF’•	bJWìì„$ Áÿ@ €é=PWtÇ¨‡•Ÿ¥°zêúL£Ìr²¯›W.2ÛoÓj¤ê•¤q;Ò4[EsI—£¬ªŒA8Û [ÕµÔpDrš 5OöÝ÷*xÝê‰¤Q’diÀqì0®{,Bm“vìæªf¬‹ª~™.s.­dYH $83%Õ?úWFTCßx‹¨ã)äTÿûRÄx ÔõT,¼QKl©„¾Gb©Ù×^¤dÌ¶·¯ó¥\Â9ÕSD”
+@(‹a’´‹Ð›Ñk!Á¡íCeÒùÁf–•æ+#F‰vY*µ”ìwžóýû;*sRvB£¹'Gr¬ôÿ¢ º¹YIÝòQet÷95‰"Q’¤i@ÿ‘æ”:s­^mùÛs²Ýo@¥PhmÃ"so~™W~I™LãÕ"þœµ$×P81jEE€ã#ÅZcé$–dÄˆþº’	²b&WÿûRÄ} 
+])y§¤LñJ$nµ‡ˆ~FtS¨}µ8M×ŽÄÔLí~…ï<›9·j¬¥Ô¡Â«Ë^•Ïd!£ûÿ©•êe«íÎ4Ÿ]Ræ¡Èjþ“YY×ÿæé}òRrcú¡Ó* ^’ð?…IÐÅ)ôgAª%D•L%ž…Ê‚y&_™®E*{~Ìdv@`ïè ¦gF0uÔ(¿ÐØ69¯´4·eU €	¸•@ÒÄÂ¸Dcer˜^Ž%õ8>Ø£ÐÏt9W¥›½5U&pÿûRÄˆ Iuw¬Í1?$¯5†(öÔM¹ŠAªAçÿý¶Wù™aålÙN5eGõZ:ôî=LŒwÅÈ'ÉÓZ•h‡$kÁ,Oð)¨W\†¼"ñXóåÍÒÄ÷¤¬‰ÑÂ?¥uÄÞóF8êyXÆ+02•ÿíÿôE4`ž½ô2¨çvYÈÙLWt­·EViTÎÊ„ åè¹‘ƒbP4 %jJg^+â€ùM?Kán[h¼h%7{Äíu± `N%!Bèåƒ‰·þÖèôNÙPö÷åe½ÿûRÄ—€	<us§°¥ÑI¤n4ö.ï¾wÝj¦×ÿý˜ƒ(§m¶ª 
+J 5rŠ9e¯"
+™rU†œÜØèT{–\M¨ð¦£D¡ 42Ö;UžÈŒšE;öì×+"R?ÿúr}îä1.w²šW#é:+‹R_ÿûÙ]@ßrl uš»ÄòoÝ[¤ÄP¤ÿº*1`^	@;ÎÓã¬KÚ¨ú¨>AØû¤¹\b«ÊŸÿú²ëêˆÒ° ŠALó¯ý¨XAGvz^ihe"® …‰ÿûRÄ§ 
+I's¬0¥ùC¤®4ô‰>¶ímÁÁ)É|ÒŒ_s9ÃbÚ"m°Ö#XS*³å)I4+™êÇå(P'¤Qúþ¾¿×ÑØ4w £†ÑÑÑÌ`À "APÔ²ªª·	N®–¶ì»[ï ’l «Œšq&mmö‡Â¶Lë!€{FÙRlNy[ºÑ2K™jw¬«<ëq©ÇZîë»·|Ýóÿ•+XÁþæÈ¥ZYõ¡Zv" ;3j0»Dv{=&˜øªG‹=J¶ÿûRÄ³ 
+y'[L¤IÉH$«õ„‰pŠ¢`úŠtŽÊ9r*\{øŸëÒzõcŒ¯£¹–Ö‡~ß¯ìöeÕ­WuŽ:èõá»|[Ýén”’2ë×X›jÿ'u8Ñ/;Ñe<qÀ»EÞ‡¥Ñåu7ï’sŒ0¹—JYª8èç¿‘­ÕÔŽ\æz³ý}z³Y(Gÿÿ)KœÿätÛ ü¹"-„3©Ÿ¦™À÷C³²IGc„øw¯ÕœMÑÞü›ùö®Í#‘¥ŸË%+Í‚ÚÿûRÄ¾ Jpñq§¤K±=,õ„‰~àÛkÿþÉE±DƒE×ÿJ”Ø ©³¥PŠ€+
+1ÛBxa,C<ã†Ü ÈÆ èøé7=°¢Ëq×KQB%:˜h1"Û™ŠBÑêVPÆÒ•û\Ïb]ÙÚW*;Kýº}Á'ôô:( ´=I¬-ŒC,T°SùŽ$Ù™!´ïM§)CA¹ÂïÙåd¬ëXùûÖšMôRÞ/Š‚Þ+åˆ#X“UÓ]œWï 7K¥>—þþ•„;ÀÀÿûRÄÊ€
+0×K­0éáEŸ,u„~pFswðø`>p0OáPé0 Šu²X¸÷LÂª1§±?1¤EÕXÜ(ÜÂŒ#,ñKÒó»ùÿ¹0±ÞˆÚ`‡ñq€a…AÆ_lÕÿõv±ÂAØˆ!Ï,j0Ú2]éÿô¥vÿæ>y¥J’ «@¹ÃÒñÆã9ë©¨&Ô¤4‚Êå²#ž÷áFÌÿ‘äCa2BB%ÿÿíV£HŒÊZ6(PáÅ2Ñ>çd%‘þ¾S*: ó}ÿûRÄ× 
+(ûYL$M±BŸ+©„ˆ¾’àW¢ƒ`uˆ%X!¡T%Jƒ©€pöˆ! åÂVS <½Ün®Üã–¾^]Þž†6K¥¢»†ÖP²«w$çwÿËÉ9H"ßJ"èLóTû¡ÙëÏ#mñ8»8•éÌˆ:hôwK¶pPZ°Ú¾aúv@ñÂ_Y$ªNðÙŠ¾ë%¤OÞÄ¥ñ¨Âü•¥»ÎH*RC¾ÀÑ>êÙÏÿÿ¹üí™D°òÕ_»u¨@täÿûRÄä ðÃiL¼kñu¥,èõž&ž,T  Hº@UX6-+¤mÖe¸ÅâïÈô?NŽ ÔíÄ€H]W'ö›4qn,µñÇÎ„s-Úè Î/D¢!zå%PcT)ÞUBŠ4Í¡ð:ˆ·WEˆ6›I#Há´]F,Rôýù{7X.Âà°¬N´©"Ä}#§QŸÏ|î7l¦ó{²!aüC ‡‡â€5Àè„¼wŽ³ Í´9Sü©ö7ðú|±œˆâXÐüä@%ÏÿûRÄã€	©'m'„µyž$êM¦YFƒ=F•P £Ü·DHV(¥L`¸»‹‰ <ërÇÊuÏþ÷¢)ÌSÇñ
+ÛcMi8ZÂx§œ^­'n®QG®kt}Ò¾µ>5«SX¼<)ÜÑg:•çÑÆe—NC’Ê—5Èï3éu†ÆõC:ààVóœ» ¤œ_*™Teí@zBôäO
+!ÉÛA‘ÉõÙÊˆ7½2Z''tb¡LÊða	i¢bC/êX™wwcBÿûPÄç xõVí$rÁuê)¦xI8	{pHÈ`õ%˜ÈBê36Ôdê>ëkóýrå2_ÿžûè£1Š&ÝydýümMšŽÄæ‰v= ò-B\ç¯'zžaº4Ó=Z¼;C²™	)ÐG*&¤ß7?N¥:²|46<Fm˜©ìäÛïªõñ–IÄ[¤âg”õQ!Úò6®’=Ù3ÔfsÝQ¿K«û»Ë2Ûë)þ¿Û'Å’üYi˜ˆˆtDn\Ÿdªfi(×)äI%3ÏÿûRÄè M1e‡ Þº¤­4ó#Êåó ç{p8AÒD  5Ë¥qf{3™|·­X¬’ìÅC!±<'Ü=Æž7öÐ!ÒskZÿùw;Í<CÃ¢ÁS`ô®9¯ü-ðxfdá@Ú„k5=û3çm}g2P'XªÞWö¥µÐ©pòb‡TBcŠ>††ã—UÓï‹Ž:ùåEr_ÿû_JI–fxe0Žn
+^ huµÈS5ŽÈhu„Ç#Ãkî¢e‹ªoþÕ[QTÿûRÄ¾€
+t¹{ç˜qT¤ï=„‰{ƒ€•nÏ¾¥*}K1YÌ÷*.³eÐÆRÛMP­oô«÷ÿÖ°q€ÌÍ¶ã  ¥ñ£JÞ?dƒ—{4‹` )Š€Æ•Ø8³(yšbDB<•&(ˆ¦!òú‰•Ô»”¯i“ýeW%ˆÝ]¤JÜ;»ÿ¹tÉ ´­hâa>¦ICT—\ßØs.-ô3(k,(îÐÇ¥Ê´F'è•sM‡’¬¹5dQï=ª]|êž×#ÿÿÿ}ëÊ–9ÿûRÄÈ 
+T¡…ì<¡™G09†/Ñ ê1ë­-¡“v»Uèw1Øà4H ŠË”Ÿm`ÀÒ¤Ì´á¬VÀº£mÖ+ó0íIû1‘ ÀŒ¬…ˆŠÌc˜XDvRüÁã”¥¹Q½´u-Õ:´ºÕŒ¥Ì¬aþ¤Zü`ùPV +¡ª   R  ç Ã€z˜DPfPuù$/Ù}¼{º¥ o>˜ÃÊUš5e»ÚXoþþ7¯|ï¾p}V¥k.o}Ú#§2ÐÒ_œëWÖïÿûRÄÓ€
+i!_ì˜O	[$¬q¶	&½RÕîBæ‡~L	'®3¿ÿÍ1é¾ª24 mWµ¹¼¾¿ùÿÿ½|üë;ýVÀ¨|É4 O÷-MF/gÿÿÿê^&i²„‚QsÂxR0vëm·ù]rªŸoˆêLB»uXƒîþîàxx½k˜p÷H9¥+ªbt9±Ù}Q3æyáâ÷¶³ž~¢Eµ7K
++ùÔ_}ïïéµ€æ„ù¿p^ÓÅ®ý¾­|kXÖ»
+¦ŒX…¸÷¶õ÷ï¯¯þ¾¾¿¾ÿûRÄÜ€
+Õ%YŒ˜¯IOšj~°P >)ýd´\Å'¹V‚ßÿ³ÿ× ¥  ƒ'POÌ4SÓB¼ <KaýRƒ†F<#˜4  R`ˆF”ÊéŸQÊ cPx”FUE\3  .0=H½àa  ~¡‚À°,ãìŠ½¢ñs(9±ìëoZÞDÍ‰ÃsBýv«ß¦ëv+æåó3„ ©S¯ú›ÛÄá@N‚Ö'1‘EÿÿÒ£E(Ð)$n5¥ÖÀ5ÿûRÄå á7!Ç€CªcC8ð ã–?DE‘þ3fúKË˜×ZQlä3€€.­Æ¬)ÃHË´|,ª³Ú	˜²=pÚ¤¬ äÐ!©cL4àÓ0¢S…"1EÂ¹ngÝ)ˆÞ~H´(£[8\?HµôÖoh2âŒx:!Q¦¯ó«ŸY½ôi§ ™k*cªVLîÛÄf>8ê) ²C©0<WéÏ^R¥Üû:Î”Qì@Üv])tˆÄy+P%9òç{w£ú½nXè¯÷CÿûRÄ³ ];"¹Ê€W$.w0òåsg"Ý­Úpý6šïÿ¯³Î<Þ¸þ«÷q×÷0÷?Õ`êŸÿO
+³åB¥v¤Y ˆRâ† híJgPLFu…:•ÎÞÂèôÑ2'î/‘“ç³_l¾†—ÙÏŸkq AMGQ¨ù˜£N¿êü¿îúožOz^lä?·P\Í×**mþöhÚA€T&à1Æ†*™æ#ã¬ýçkI*œ¢ªÙMÁ”_Ù™’öÊÃ\!˜Lºª”Êb3÷¬jV}—FjEÿûRÄx€ ñ[½…€	féñ‡˜yWéûÿ·çÉ½OM3ÈË%þÓÿÛëöYe1ŒM7í-!c•TY	Õ†g	šA¨!à!•²E®ÅX2Qµ`Ü  <PO²Œ§V0\E˜”,ÇV(xáæ´Ãœ_ÿÚŽŽúë®»îÒYâ:•™å–iZb&ºuŽ9½o¿ÿùÿþ¼zD¿_M  @+Ž7µ²Y` DÊb52¾Ò_,05
+íôQFô˜FNÈJ\î(`z©<äJ±4ÿûRÄ{ 
+Å%Jì<cÁª%+f´€9ÈpÃ4†ê,„AWšAü¤Ü%Úºaø²Ïc¸c_Vu}ëqÕÉfÈ*ê#á©^kt{H5~‘/íøbÛ]Xõ&™¦k´8)8ÊH¯X‰â©pº½ûcnZÕ3V–Åë¹ì †yB-EP’›i/¬²Ùÿ·m¤ eR¢9¥ªECUú‡¼®P‹€-ÉR]!èBn‘;-‡ë0Ô$žâüuéH­³ˆÓrJ³—ÓËPË%â‹bªÈ=7–ÿûRÄx€aW¹—€iŸë÷1o=ßÆaÛ™³¿¹5j1–4&'ug*NÔÖán®rŠÒ‹Ð›Ž[ÐÆeWû¹<±ûŽQU«•ŠIn”µùnjöTü#v¢*`Q4kI€%"û+ÚWwfeÁ?ÖŸëv«ßƒBš*¡ØªÓ=ÕU¨”Šˆ±é±¤c*µ«ú•&2•š¶VÑX£¿+z¡È¤A	†÷ÈÚó:ÈP V‘«{|T ©…)˜ÞjCÏEtéæ™#2t%½
+ ðFÿûRÄ;€
+U_½‚€9K©5‡ˆ9G±K½¬Ï‰8b·DbŠf;]­·¢Û³Þ¶*hÊÿýPYÔ‹wÍÂÕ>U õH
+`.“Ð }	»9!K\~+×äáÉ¡5€=#Ò´§ñ~1á6W3´“†$ûsC;#ôYî¯£-i³d«PMÑ»üž	‚‘4 U	#J3Iš%#LR´Ñª@ÈÄ–e™p§@ù÷Qã‰iÿ”‡£ï±Èj‚+"¬WoÆ­GšßßÿßðêÿûRÄF€
+4ûI§˜PL’¬v°€—p=/.]$;pHm¶Ä È°iö=d¢Q¯¶²Ûÿû… HàÐJ0D8€‚Ün¼ÍF„¾ì1…²‚ß§%K#GBÈŠ!ä«ZHêH!"Š”K]×ª:¦éš[‹“}ê‡-kÚJy<™üË–ÿÖ¯7(¤¹wunE¡wrùÛÙç^äF
+½ýäBUaÿ¯•4k”´R‰U%ée_æ™Ý5Wvþ<ÇUf§³<Cù¤ƒ €‰ÖÙ5¿[&°Z ÿûRÄR Ðõg¹¬€h-73€@Qˆ@sXek?"0JÑn*`˜Œ#]¦²ƒO÷Ô‹É‹XZ@]$n_ë`uè:òS&µØn	v¡	Ô®Fó†M+Ë¯«¥9g¸Ð]¦bç%2™.ÿñÝ7nLY‡)%˜êÜ¦µ,~õËÙîÝG-.vÿþ¬Ü”åÿÿ§¶…?½â<“Ò¥ (Ò¸(ŒÐžG"[SŠF3šÂQ™,L`èƒ€HtÓÓ¦û$ãXëhtÔ8ÖÿûRÄ€
+--hüó€K™+©ŠXBC¬Ÿÿú»®Žz÷šŽj3»%_ÿžŒým©îÐÃÔÁÆWR`` ô*ñbÒ³¨¿kÍÅy?ìE¨,3ßC)ŠÊ£¯ìf%OÞÊèÇA0Q O/yÕ1Šþ¿û¥±9&uf(µ‚„z]k^¦Ï¥ÂpÕSG%Ž·4eÀü£,FQo5yÐÊâr'“ì\Ðæ—°¶þdj4Õ,¤¸Vh_]»cX0ÈO!™®žW´æ{•g1„!lÞ³ÿûRÄ# 
+-%y§ŒS1Jê)¦! éë¡ºïM6º¼ã-`( Š`|Œa•žKå%¼L9¥¹\A
+N‹G¸º‹ŸvŽ+µ³l­-5œVnŸïE6F€+Ü÷ZdLPuëR}pT±¡†ÅÒ¯èÔ*K6Ò7"D ?4›.ŒâÓ„¸ DâÁ)Qù\¡Œ‹«It{SÖ×ÉoÎ\ær»%~˜‘L
+8pÀï´ˆ¥H‚ÀS Òð0”è*œ°$xèküDÃâÔÀ‚ÿûRÄ/ 
+|]¬0ÅqDeUÜ0 ˆ…ƒ¸ã‘aç}ŸˆìžQ0 aìk2„élÆˆKá²sD'PlÃA‹4ÑAAÆ†#ŽŒTÂƒŒ{ª,!ž©w›Ï8Õ”ÛÁF`+EŒÌ! Àê±JŒB‘8ðœf1|”Ud¤@xû¾‡À“£
+<­_5ãú(ëôäñà:2PK“·þ_d·X¶y­@ËRŸÿ}`2þ~ÊÅ0=ák!K6r[èLºäõëW¥Ó¶Â‹Z“Vå½4ÿûRÄ:€
+,Õ'.°ePe&´`SË×ÖxÜ}Š§bsMû7ï]·ë½h$Så‰YXœ–Ÿ˜\"Zh¬3f%~ïÑT±Ë?ŠP@±   3€,MtJrP %ðŠf²ˆÑ[¸5ûLŠ“ë\9­X‰É²ÎÖ:Ñô&ŠÊu×gvª<’0`}¬ç·6«UB‘ÞfsŽ¶÷/‡ûëŽT¯oÕõÅlÿNÚî‹±d-œx·öþ¯Ü• 5¬ŽÓ’ŒB€–À‹?‹…ÅÿûRÄE€¤ù%9Õ€a¦ë÷ð €XfRÎxªÌpÎ]¸¦æÐTÅYáÎä +«/<d8ÔŠ„€9Â§1˜ôÆýù,:™`$!^¬òÄP<ˆÎýÛiãlxPo½?‡š~þ›FVÝV.)hãÇ’${ÝûÅcœïÕ™`¼V(4õ³µŠ3ß³ÏÎÛŸãýÅµsz*»-±6ÚiÐ,«³¬±'”ˆ„áÑe{:µYeØ©*RŒ0’X¤äfÈ$¹¯R³	d:!ŒÝu/ÿûRÄ€
+%%m¼ò€Kž«õ”‰Y§ÌR£Þ¿úëÿfÊQ+½ègÐÔÔ<qê	Ú¶è˜žÙppØÁ…™ŠÑ¶‰¥ƒ Ëä‰àùŒ…ÍŠ
+0ÉÆXNj0hk¤b¼ˆnªb×–oD1¿ý2HG"1_^µº«?_î,Fï·Ãï 1ú €/Œÿ©°¤[R¥CƒÎ™Ít\4 LR$B.†hí®•%ÝåqÊ¢­(‹Êº»#L
+ŒSZöÿ¯Vwk±E«ÛUï¿5³¨'pÒ•±ûùÿûRÄ(€
+x÷W¬$IÉD$«´ó	Ý^Œ žÂÖ#¬ámJÔ,¶!,·X:ÑÌ
+s‘r‰D qBô™“pñp°Šè¶zç4]ÊS=•?ÿÜŒ¦f¿èÏR¯4´»y¤|ä;º/MU½Ø9OÊ 
+‡´J„A0PÜ°x°©ÿŒŒ™¦D¶Ïyc®›š£vðºÔ{ÏV­Œj>d`¤*TJ²>fjÿCjË–†C^n¿ßú—Ðß¡žsÏ@ÏÄ€’dÈ¤µ¤V·€»ÆÖTAíeîLÌÿûRÄ4 
+Y%ML0GÉKžêõƒ	·f[.†à@A)!c¨[&pCí1vÿ/'Ý%º`q¹û«_¨R’áŽÙ)÷ÊÀ•´ëI’K~lÃÅ Iºúï$í@?cª¹5€_DÜ®Iä]ž.÷ì©›líµõ®Ô»†Éûý‡äìmùß»9%8aNÖÎˆçi‘‰ßYýÿYY›~e¹J„ â?­¤A2Ýk@JÉI7b(àn¯ƒbFL&R±Bâè®”Nç––¤âˆ_²1 ¼ÚÿûRÄ? 
+TýY¬PñAŸ©µ¦ö£ ]Õ[Æwœ¢ðÜæ*£[û^—ª/dS£ÌïŸöPBLöJ3Œ ?ª’Éu‰€¯”|DêvïÇ›9Vâ—hèªp.MËå+×²4ã2À}ª^ÚpL”Ž‡'1fÛÖoª:5å£ýˆëŽ$Šß=Ì:Ý]$tME%‰ ˆ¥ŒËüFzJuJeü€/À¬Õ÷~QlSlBm„²»½°¡”%¬Î	ÎWe³Ù>ÇsËÿÛ{ÑˆÿûRÄK€
+,ûW¬<§ñD›iõƒ
+ä  '¬þgx¿µ .î°€5-±ÓÓŒH€L"`¯d¡Ü-
+Æ©:!4 FLmÑ¿Nzi8kCŸGXÍ`°ó¿Ý$Z5™×31'¶ÈÌ4Æ=©Ô`êSÆ»¬ $` Q‘¦ c´D;8Á<1„FÓNTãì¶`¨®€O/ø&<½ÕšÌç5ð»Ÿ©œŽï«hÁ0ÐòBékÐ=DéPÙ=,&OC·M¥§²ƒÕ"]kJ¸ãi EÿûRÄX 
+XÕ5®0IÁNf5ÆøVdóÚVæVçºÔ.Ø# ‰¤)'!1å&¬J5w”w£!±wûaÙ•:®™ÆhÓó/òÓ1‰?…˜‹+ž™w×ÿÞ·=½@@ v çÚÈ€Ð5 .k_<&}t6*…<àLxF@’5Z;‰V®³Igí4Gßó‚"ËWùÛÛºÛwgN„‚f™‰K<ØMa¤‰k›þÑ®TdîihVU†é7ZVså¹F§BbT¡*KÿûRÄb€
+pÅK¬$iyJdå·˜¸©j—öõFÿ}âºí.­ƒ/jîmígž $ €€ks	5Y&ÎYKu[º  dQÚ…AÍ‡4Ñ–êë+ÛÐÓ»‰ÑâYìƒ„«­›ãÍaF*V†@!!†Ì´©]­’¿áP»H<øÄºJ£J.kèº…ÀPNLX.¶|å³Ú—³­]²Iø")ÇTrkÖø^‡»öÞöX§×æ®þs³Ç¤\ÑÌãrÔcÿûRÄm€	È{".½ƒ=ä¥·ˆ¸îo¬1Ä LHH‹´"Q?n<UÂD û°P¨¼‰(Žœ•^jÜØy½è)=+FòÃ¡WÙ.îêzJZ±ë}Þ~4º©¦/ò·ä†™YgžjG¢æiNI4iDÆ“Ö€nŸ2Ø˜»®sz‡ÇÞôsuA­hšeíKhš´1@¬ÀÚÔ¬œ23«¥w¸ÇZž=™pÝl³§¾­ÂèŒ²÷;mPªØyÝŸPÈ ';æ€IAßk@ÿûRÄ|‚Š· .0kÁ-“ãÕÆxòžÀšƒ1¾ó–²Mo¥{bÛT dÃH?,°MäÀ*ŸL@—=<º€i6o¢v==´ÿÑê9=@ÆÀ`ÑÖÓ˜óÜ›¥ÊÌFüÇIGZJŠ§xOF›Í>aòj  ¡RV3@„`€=±t¹Ds”Û‰~™Ÿuã–~¯|Œè8¤XlUC^ì]¡&J À`Ù$n3ÙT´@ÃL<Š¤9^·x1*4QÊc
+F¤y¥LÁ40AcÿûRÄŒ‚	”Õ.$e-Š#¥Ó °©¤ÃŸb(Y™rês;‘rw²F¡G",;¼”U ý
+
+|a‘„Æ$ õráþJ,j—+:ÿÈ„“m ö†ÈDŒŠ„EÁ’áQq ÅB·‰{@‚;‡5tM"¶Y5s©9f¯ÿÿî 	(PiæaHfx£2Åa†Öä1jüý-	#†Cb¥‡çãN‚:ßG;‡JXîDgs9#hy®rå»!Ç ‚q›ÃŒÿûRÄž‚JñmAI#UÓø[z—8@{‹2îM6?ƒæ)å”YÚ’û¥™ŸY¦êžîÛ•û´Iç¾ÿ[Žÿúþ)uã¾¹þ¾?ÿÿÿÿÿþ#ÿÿÿÿÿÿñÊ   ùH's¢"Huð‚i^25ÖÂ^ŽãøE„Ö¡‡%Çá.«ä¹¸Ô!¤w-U±.î%Ã„{	q\§büØØ¢_%‹«ÑÐMLòù,J¹xÕ5¯ÖÎªj›/›šÍŒÿõjk2Gé˜¦šÐÿõjÚÌfÿûRÄª€	`GÕÁ€QÁ¢Ç:€ ³Ö‚f'¢ÔUÿÿj¶ÛB³&ÿÿÿæ   ‰  eÃ l-§†âjªÃâµo ‘,È5¹û˜@¼`´ˆë\VáÑXEz^óÈ‡Ç‰º×õ""<ˆ˜¯Óû‘Tˆ¹§:ý½;VDä'HNSk»]­Ÿµ7¡	ÊC4Ù¦Ô–UÏ^Ka=eÃ_ÿ}`G£…˜¤dGW5$Ñ'Yˆ(©g„Ã­‹EªâWJŒ”T=åÕIÖì¹fwd}ÿûRÄ˜€©Ÿ¹¶€Õ«¢'   RZ=ï)»"²lûP½hîŽåžU34Õ&¬{]Õ×<þDwHÆäŠg[}¨'yÇqÜþ  –µ¼ûaÿ¢æSRUÃx½mœå{±örQk¨$†±‡¼÷ØÝº@š¯Ä”ÔždN!–‡Èœo¤CŒñúb©Ë”Ð‚\¬*v-zoYÃS&gˆégB;¥Ï©ù›·Ó€bâÀ×qeÆíµ'ŽtØÇéÓ¶ŽbôÓWÕXb¢iAroS›x-^•ÿûRÄu] ]"€	µ©_•„K#™$-!†]’9L5ðŠù2‰¦£µ•ëíþçj\O§Z•ÃO$8º`dXaD¬þ“ jtØžc>6´q'†Ë…R|„¦árWÉ’ÐÑb–?ŽÂÈP:Ž«²n’cSaeéS”Ût©¹jïÇ=¤?YØ¥ËùjÕÄÛF¯iN;d¡ç'[T“ê«•·r«­©ßÑÊºÂZ·IêÍê³ú°¼õ½·
+ñºôšK`¨7¸œ4£š"pTÿûRÄlÐ]–ø$sIý³†1Aœc ´ª@Þ×ÃîÑªE,ö)4„j!‘'Ò=\Š’UëWVØî>/ˆÖÕ0ˆoÃ²¸‡µ%Ïš·´¼ù6·\üÃùôqâI°Eè'1•àhFD¿ÁÄ–o1²Áðá˜©ê™ÈhÅˆg¦Jä"Ôfå^kX“w/^Êæ›H’ø†Î†d·3giÓ$‚8üól¸·.2ÏuÕÌIEçÏ»þÐh ­Mï¹!k1$·yJØí2gÍÏ‘ÿûRÄH€U£'ŒÕÏ4_Èô Y| þÄùï¡È¢PÕu¢º\Ù`#‰)”±'s‹°®Ñ):Ôê‘BdØœF™Ò§­Û+¥«DÈŸò
+@ÄN›ò˜€æf5¹X	XÍF¬¥B¨hyYR(L¨=Yh'µ
+@4Ô"5%šM”¡ÒfaA…D–EC^Wñ-G‹;#ÖàÔ÷ˆz·ûHßËiËÕ³^ynÿ-LAME3.100UUUUUUUUUUUUUUUUUUUUUUUUUUUUUÿûRÄ/Æü(þÄ„f   4€  UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUID3     #TSSE     Lavf60.16.100           ÿûPÀ                 Info      ¤  †° 	 #%(+,0347:<?BDGHLOPSVX[^`cdgklortwz|‚ƒ†ˆ‹Ž“–˜›žŸ¢¤§ª¬¯²³·º»¾ÁÃÆÈËÎÏÓÖ×ÚÝßâäçêëîòóöùûþ    Lavc60.31            $      †°ö,ÀØ                               ÿûPÄ Hô30Â‰9!b…Ã1q±Lû	Éä³33À@1dÓ³ì˜x    xxxz    0ðððð   ÃÃÃÃÀ0 ˜øãã™ðÿ³ø ïFœy• €H ,ÑÅtâtQJ0b¡%Õ4äb‹äÓÝØ„ôó WËÎÌù¯LŠÿÿ¢šÔ™òŸö%÷;9“šBv'‰i¡AŽ2SE!æ@×¸„`ä){'‡!2ÉNU/ÑÒR×ùé­Ç_ØL4åFeZÿûRÄ€Üg5¼ À§,wÐ»*Dc.•W
+'  € ÃP…b[?.æ7ÈÜi¥Ÿ¼ñ$ãFTU*Q*4ªJ¹¤@ªiäˆ´òê¶ñÿVÏ§Ñ 
+Å‚ºÀˆR+Š€fÉ¬ó«?¡`E”Ÿ¦QèÓ_AŸ†nK°þ@©„‹8™|¨ K’‚x áÇñæ‚eÄX/†Cù¢ÃJÖÅór‚ÿ¹º™Õ00ÉD_þo¦ši½$Ð3 “ÿûZšfÍnJsË™·¬­€¥þðQŒÿûRÄ É%q¼“ 	s“l|ô™© 4FJ±ù‚,¢‘
+©*qrUËTóþVÖÊŽ¸%§$kkßl¹OÖ«b‹4‘N³¶ksé§D&ÓHw|Üîð»’·!ÍÄa#Ñ>ÎÏëçÏõo¿ýd&¾j$M¡•€ àr-ás)'b¡mÄÞ]¥Ë‚ÖzûÒðl7åÂã:+£‚‹ ­µåæùÓ ·¯Dîugn¯>Avè»>Ú·úÛ’cÕOR•8ûSÖãþ’FF«ÕgWy‰u@ (ÿûRÄ ]%cç˜O{,<óá*âb­%åÑØu$ÙQî&òe?“–D€K²±²a¿)—„B0¡Î”çÊõm{àŒ¡0â¡<¥ìY‹R¼¥ï§üÎ]Tøƒ¥T)¯³šm1ÏR²ìõpîd [| ÂNÃ$ÿ>J´Ò9"¡T.ÕÂ•¹>œPú]%»˜ŸïØÜYh**ÈäXÎD$ÅÁjÊ}*‡ŸÎ5Õ‘Ë?|²ZA‚6ÆŽ‘Þúd£mWhvT 8èóÿûRÄ °UÇ¥‹	u¤¬=¼ˆqq€d£K'CÆ‘4UÒÂ%­îþ²O|ÀÈìÅãC¡+NÑAvWµh.ê\nˆl°áó’ÐàVmeØz·æ·ýGŠÿbPÌá
+•ïëwç»—hy©c\á3œ£ŠÎ*GŸ/œ{œh¡Zuº’—-ç¤š‚)iíß±@ê!§Ð  %@ÅŽÆ@¥s–[ÞöGED‘ì¿wÙ¯-×ÛÑ
+Ú*'ERNìÍÊÍòÃâ‘Ù.Õ«ðd”À7ÿûRÄ€ˆm¼ÇqrŽj%­¤pgæTt¶‰$rÁOœJÒþG¥ôŠ>a¬èTÀ´D¤EÉn~|&z^ëÜ¼œU<ûÅktÎÔò¡°TÀ÷‰Un
+VdèM‰cP«bðä@Õ…xˆ†¾prBóšL0rSFvôð@ñ‡âz7*glGrÂ1Âbè¶š¬¿’GÐ.N*DÉUÎP2d´Ë¾pò>ùspÁ{ë`nòXu.XuF‹sÓ&-¤½d»B[i@‚˜)L…ë`ÿûRÄ m%q¬0i1n˜ju„é±ÜÔà"a`Ø²s €b9’jêX`‰…+åg	hò1Âþ‘ºº» „é÷Êúsìr‹‡wœåÿó¾{4úyyý,’˜‹d˜zU(HH‰ª}­ôÛ—Uº·UÓ¸E—Ò0å¸/cqqHŸž&’¬îÞfeË?ÌÝY­Y5Pç[Þ€À!?ÌûŸHŠÎzòUÃÑ™ÚMöß6È-ÞÞæÕ}¿k`,[ ‘–Ò]-°]'dü&ÐaÁT 1ÿûRÄ
+€
+1%S¬0¥=žkq„‰&Øî: ¼rùÒçµs_B±	->¦0ÀH9K´â·*•SwM*díþ¶B›/ù¬óçUbÈb+U•ï¦™¯q` ¹´‚6”¦UÅÈ4
+UgwØ\a -¢Ë*›Ø­«Ô Cz³!eìŸSO1žýjM
+¨úÒ¥
+®•wwùÚ÷u›tPãÎúŠ­¨$   7Šœ¬”…[ÌÂÌ‘£¢»ÐF¶$(Â		Š2dRB$Å'R1oêÓÿûRÄ 
+H½Uì¤JáK–­¼ó	¶P°YjÄ;ˆ:™ÿÍ5ê¾»ƒ;ÂœKsÒ”2HtïãD@QZ¹kJ­_„Ð:Ál†+	Ú´ÿxd§ì@B>¬äNá¡îÿöÑýÎœ@³\Šs]Ÿ¯?m>§v?òì±	zœ!8|¢ò!åU  ’s€"C€Ñ…C1M9o"A1“å$—˜)ö~bôl‘ZLÕ”Ñ{.aF¦ðíT¶nŽjUoÚŸÿÿýÁŠÙc÷üèÿûRÄ#	Ä¹WŒ˜O±5%k1”‰4 ª*Îõ©%ç”††¿çD‡öjŒZÐ¿ª`˜âhÇ[Nš6²5f²KõœÇuinÌ+ÿöÿêkÑ2£™‘¯z}¢ýãí³²·T&‘"Ó¼ƒQ
+  ­ßæäi!@²¦ºÃÄ–ê½cBPÓ@p”ˆ½®¢4‚ç‰Ð4|ËB–‰QíyQÙ¨w³ÍzÇ;Ôp¸ZÄåÑB=Hªi8
+$BŽšr‡ +Ãµ“H”åE%ìU±ðdÈÿûRÄ3 
+Dge¬$GñKí=†¶"ˆ?Z:›®?tÁjâyÓs”ªòHAuÎE![±ïTKªÿê›+¸yU!Ñnóoÿ†`Xå÷†¹Eß@»Däd ¨“Hf²™õK©»²K jªIc¥ÈÈ4ÃŽSpOx3Ÿç9ILƒ¼wýSüÿýxYÈy5rîˆgÀL0&ÀU^•@
+Y¬¿\Ëô$  7ÖÑ€¥@-tŒvhá 4ng
+¹×:ý…&‘e®Ü_rû¦§Œ~,ÿûRÄ>€
+8Á_¬$iqE)5Í°I¹ù/!dW­¹ÚFG\&Í?ü AÔ¬€¤‘4È$»Vi¦,±U*`.ÿVðh°Ó«(ÚxVzH•×‘Ücnþ37±Œ«Ëµ¡!8Ãf…ÙÈaÚùÞêì£ ˆ˜@´­¿ÿÈþé™5BºÅÉfk÷Ðÿõ 5þÛ0i „&Ò$FñÚ”«/æƒýt-¶)šá~i?ÒÿvL0Ý–1å—„<‰Ð°@Ì³3ÿÿþ´½š„Gf4#ÁÿûRÄJ€	ÀÝk¬ °±Fîtô‰¾®þöeqMÑz@  Z6d!€³eãFÞ³_flÓ‡X4½ÍRuƒ Ý[îÒÜ^9â¯ùï=zSN¤Îtt§!?ÿÈÿë!5fŽ-ïW_ô¨#CR„¨ ­3ªö “Öôk@)HH­7Ê bOÔ0aƒ”<ÕeþjA‘ëÞ—zú5–þ Ä2]ÊªÃÿú]+ÿR©ó9ÜŒâÐçwÛjYV4ôÑq0GCXu&¨¨	Š%¥ÿûRÄX€
+$ûU­$MG«ý“
+ò+4ü›‹2—ÂxÌø @xDtù$b\†rF}{ð%òù#ÈÔD”i¯“q›þÿÿûm"Ì„)Dc1¾ÕµJÙñ¿v¶#vU…r`<îØ—Á[ì3ÏÎ¢„4ÅKRŒ”©Ä3¹Öóx^qpúr©WÞ\1‡µ®höÿÿÿý¬\X2¼ÜëNxjr "7 °¸´0H|dÈä YÙˆ!<¬ºj‚ôëÊSOglA¦,wÿûRÄe JÙyç S1D™¯|ô
+fT_ÌÜôÌôr­<¶ýNxÞ¤ï†Fã™núog{§ÓF#YQ‘Žu:ÑUUþš;r8ÄÆÚ Ð×WY¢Xë”ÁµÌàláj.$¼jiLÖ¤‰+%»ÚÀ|É–(E”™ç0Ïc>¿ˆ®ÕTÐZ;Zn[ÿó¿mŒ§-•UNÈB: 'dØ~X!yLg½›n×†Ôi«Õp VjcÝõNô¶ÇL›c UóÁ¡`†tPiâCF@­ÄL
+™&ñOLÿûRÄr …W­$QAt.´õŠŸÅ¤—v×õÜ¦`˜PM¢\$"#Ä">)Oóo{ŒÄé6¥
+K;Ð	(:Xy²ˆƒSž€H˜CtÛ zŽ{Èô<ïƒO‡†‰Ë%aK—`’ö0J9¤UnZÖZ‘Pä!9Žø*@Ð5¬h*CA¨vˆ£Â#Õ?ƒ@ÓÛMG„AÙ^çø*à©éPÒ g’8‘l9<°†'	,çÄ¸ðx/›*Zêç*ˆë5k+»˜»†C:€‚·,¨lÿûRÄs ¹aì1d‹ª½† à+Œ†^—ÜÒ*¯>ùPÈe.êÝÓWg{ÿ¯Z²)Ü‘l=¿ÿn² 	Ò€Þä¨8Î7“
+,…Á)F\X&­^cePòCË±K¨.$øq§¯\¤ÅWV(4õ—«º¾[Ñ¦çÚè¥Õb¦®RNV5‡Jˆ>GY9r[Jé½½ñ¦Ú³Ñ ¨±ÑÿòŸ]Z¦` ƒ:ƒˆp`4	† ™e Øbª¤£×’°êt“0ÑõŽóÁ‹‚Zõ–%ÿûRÄv 
+Í#)0GA¡%$eÜ (aqÞÉJ#.…~úO&¹ÙÍ™ôš³ÅUÛ†Dsö5‡?òò2Ü©Íˆ³Q$I?ÿÿX ö¡ÉO€¡É )›¾¢)09’LöÅËV5`ˆ’|”IÄœDÇ*ý–SL÷ªÊœýÙ®¤¹Ž[÷ßÛ÷¬ÿžTÔÚ1Äì+¡~D›ÃIõ?ÿý=JLì;Æg3 °H  â" øbÇ‘ÝXÂ/Ê—CŠ¡ƒ¼¯?$ì¿€àLÑ#íF!j±3(˜ÿûRÄt€KU!#.°cÁSä&¸` µ³Lp#Š³®*QT\"Q¼Íò—åÍ¥ŒÏ—ý¨¸749·!“bÀ£%5ºi„5m*båVÉˆ\%ÿýÿZ¼_âÏ5F;Ëxï3ÿÿÿÿÿâm}Óù¤Ö+Y ¤  ‰÷ÈÒ˜ü€ˆ	A‹)Pwzr­Y›±JÓÊ@‰§,9¨Õ?Æò§ÇTÖöí8G6rªsÿŸÿêª¨’M^{ÉÙS¡Ð”\èhBt·˜ñ)ØwU Àª¨LÿûRÄz€55Y¹—€Tjã²` I@˜PÑ‚rê… Z2äµÄK¤W	[Í#‰FßúöTU8éÛ»5Ó„„¬\`†h&åKJò…1‘ytC‘?ë:Y’Ê®ªj¢d»tV1Ù]›d’ Î‹½ÉLk®™¬TÊ.eÒá*e-ÌSÚdamÄ{¤×Ëv˜Íj5rámMpò7¤'c¡Àô‹iÏc–³1Xh%öˆÃ€Û¾020«	<EÞ™á*°µí^"m*À  ÿûRÄa ½%_¬ RÁ~«	Œ± »›‚|Ì
+W¼xµT4ÌÝ ÎÌQRèÐp††.bnÎÀU™³9‹ªÄb?·f–OþÊZÒŸß}öCˆ¨¡Ç$Ò'Òætz—ìÔEmqpwK4( TJ@$W™5®%K^µv%(qX¹uÙ£øïË\6ÕÐuÏ«F§7ýnqà­Íõ¦;BOëÙ¿ègR²#Óþ¥g˜®ÛR:¢UþŸ­Ì•J…ˆ—u5 `*Q¤¨
+&Ã¥[QéÿûRÄ`
+Õ#eGŒ²É[$liƒ"€ÅBà>M $B„a@#b x E5zÏVY®.õÃÑ<=aêãçÂÁà¨ˆñ Jwí€Š,`Œ%ŽÿÁ»¯:ªP”á)ƒ4ï24†„é ;ñ –O&B[37<àñ5]#¹ë fN¶õÄøÜt‚?Í…ö‹ÜñqÄÆƒêZz.„¤A´_µ  pm¡âœ:ÐÂ|¡;—Î1%-È²@>Fðù/äµvÔ-gì~AÄÙ+ÿûRÄg 
+à]Ngá‡3,èövvzhXD¨'~û©WÿíW^ÃÅÏ…³õ¾„3GhÚÉ’©é6¥dÒš"€|7 tê8Ééø‰v—PœÇ\SúQ¸ê©òºfPÏAÎ1ðìG =z¾úF†Ã4¥èÎV”Ò +>•Í{³J_‹(´†¤.­Ø Ä:”‹ª $  "JGönI` å´ñ¥d@BIWË@8q‹2¿' l
+Ž¼!–ë•°1ø z',øjÿûRÄs 	ÐÉVÇŒ°ñZlêžÀµ…¼> wS^)0æùÙ—À“ük+Y^C·é©)%’š™ÏJwfS¦–ê/Ïî«VïþõÞïîîS.çiyÙ›I¥×ªU±SZ«•Ã3Á ºPk.…óAtB"Ê‘‚0ÇTQ'ZcG¸”
+•9~‘d1:!8qÞFæcˆ¡æžì&qÅQÈÂBÛ¾ò aÌîÿ_bÉ²ºcŒ(¹­«æ üz¬rU`¢	R´­E@jÂžéx`ÿûRÄ~ õ[¹Œ N¬ëžPäh†jÈPJFR3©Yž/²Ì¨¶>VV¼âJ
+™ µÊUuEd@Žæßÿè÷–Åv¢û»Ý$ª}=)®÷ê  (ˆ¹)Ãœ§|†$)J1€8©Ä¹Jäƒ¡"î’Æ#
+´Š­”.NÞ¥´£&h'÷µË4Ë3ÊUOÿÿ>FyYÔÝŸüÖU+ÿÿV
+"@ J2ã  ]4t‹	òë0&Ú`¨–DK
+š˜e¤U%q<Oê°rªÓ”a´ÿûRÄf 	Ù#m§°GyC¤ªu¥‰Ñ¸PEX¦;å'/š…R«Ý?ÕM¶ùÔLdƒjHUÀË—oäÑòùÇ€$ W³U°àG%W?–"T((W®±4;NW[@óøgž÷ÖúºöÇrìH#ÅÙŽèCŸ«º{´ºý;¶têC%“.ä«Íÿã]4×û›X½5 !DFRcA14‰§"I!h­Ž$åãÖ×YÒßëaºõ¹JÆã1uqE‹“³
+PÆ²Sf#˜»9¿nÔ9ìŠŒqrXÿûRÄt 
+dÓY­$§±I©u¶üæµkS“uÿöAÌ£ãÿ«H*%Z2†Z#._¡Q0°‘±>7X=ãV,ÚÀlBÎ$sZu™ÊúÝÿvD,Wc¨Ì³b]lÇ2×ÿôä¼†vMÿ”§V¿ÿ™Ä·ÿÜ¥fþ'#Nñ¤›ÔóŠ¹Še‰Öá7™yöág“1ªeâ‹sÛþög´øw¸âÁ×BD¦^v~eŸtw3ý©pÁ²šÏ‡ÿÐKÿÓLÕê P‚vÂâIÀø¢qÿûRÄ 
+4ýI®d£aCŸhµÅ‰¨›`iœÝÊ°[uëÕJ_‹$w_Ù¦Õ²g­D ‹|,ˆ0>*1‰-‘ˆTÓýmÑÝ§2ÿª¢ˆCÇ7ÿ¬hÒ†j³ú—I& VmåpŽ@¤ÙI’n@‹ì T¡Ú‚¡<Ý’˜áª£ýy«ûà“2«¯ëÄ0í/4Ú´àª$Ï*Ñ¯ÿú"Œ-G­–Ñíÿ¡Øa5¶ýL’XäIóú×:­Z«uëÁ õa¶ÏY¦/ªÀ[ÿûRÄ‹€
+ ·OM¤mQLiuÄ•œ»j(nÝ$E< Ï'BˆÒ)CO£	ÛÿúQ3®œXæH”`¬èHË¿Äç´Ššq… Æ£²Õ4IÁeê{Ždë±ô0«FáIn×$«JGVéÔþfWÐ`™Ñû]YU,·L‡
+uª]U™‘­’s£ÙÿþÑe1ÿËb{ÒÙˆDE@¨À 3ŒâL@
+‚€AX)˜#dau£ÍåFïhÆä¼ ~”8nZõH;í¢(wf©ÿûRÄ˜ 
+lÿO­¤­¡H—,5”	îq#0	ÿúÜˆQúÑ²5,å¦†¿ÿöPËÈVd¤’DãIÀ½Ä¶W?"Û°¿†ºÉFu†µsš/GŸØiû_,·NÎÊ"ŽÄ:ªôWsˆt"Ïb1ä³ÜŒëûtÿ‚8I+m¾«ûži¦@ `@2¥ µã‚C=÷Œ°"KsV`4¿FÐ*:V
+Ì8©ŒK"nã¶¯„=lã=ÊBÌî„"3þËd4×-Pâ”åŠ_ìÿÿûRÄ£ 
+Dûg¬0­1G¨ÝÃ \#<…¤Â $	Mv´Þ Kö`â)&ð'\äÃÙ"ƒ¾‰	T6b5xò3îû™œ[»»» A·ÿòúº¬äbu:ŸÓþÆ2pðüÃÀ 8Á"‹ ófLœ)ƒŒd{‰¢Hàë^MG Â#¼¹*æ0¿žÿ0$Õ?½¨i™` ó™ÿÿÿ”®,ÃíïÝþq×%Cp¥)ÿ¥`µÖ×,i@Õ¦IÉ×zDÅÕAæéÿûRÄ¯ 
+h÷g¬0GñMŸ))Ä‰©]²šûåý½…ÎG%Ìk§8ÐéSâUÀR¢5?ÿØÅ¥‡º9H<®}‘×ÒŸú¡Æ`T5_ë;Å€ æ,„ 4 4Œ}1(iÉ1zpõ¢2€yô²5ÿnð1±îôZâ‡"©èŒÇ75Ëd¸‰1‘˜¤fÿÿþæ)0ÁåŒÎ#û
+&z5?N÷u‹ª  å¾Ö™$€ýÃC–„a8‚0}Ñz¤¹Y”ýå%S¦¸xŠDÏ²¶ŸÞÎvc]ÿûRÄ¹‚	ÜÿNí˜K	:—)Ãé:„Ù B¯ÿÿ½	£9ÕêTâª‡öúQËGhªÅq¬åÚ .]¾i¢KPä¹,,[J^«yLbçYòù)"ƒ¶JÒoÞ]´³Fá};WÏWê;Ìþßü'˜Y“ B	‘=4CåÂãw~\ðSí›a%×h›E0è»É?˜q	Ù½@Ü
+Û$œõp4Ü†\±ØÔ¿Âi$?…½šäºÄ}LŒÁ©ÿÿÕ·-ÚìÈíaÞéëv¦”* ÿûRÄÈ€
+(ùk¬±1K—(µÆb„sA€¾4Ð 7¿A¡ zVàÐ×h@%Kiž/WPBYÆ8^õo‰Ãä¢§~Z´«S7{Ð…dú Ê‡ÅC AÎîŽßvr5'ýÔª³²µµzã©Ý‘ °"¹•  šØÜ%`Z&‚e!ƒk(Îjj )XS¢¨Š4®‘tRîbAj'§£-$î’×ºM¡×÷ÙÊ$’¤•¿ú«m9õuYÄˆÿ¥HÕk‘^…€Ë5_ÿûRÄÔ 	ðù]¬¤®ùN¬5—¥.{Õ¨ß¶¦   ×F!0e€ ³9í5@’¨±Ï1°Y×6åFÚ°$S:z ä¨a°ý0­W¡i¨Çôáx˜¬Åe±÷[K=E(*öÿêj._^ìŒê(«ïùwÝÈõXçs•˜-VÝp]Ó ¡7Ä¤@ÀMc”-&‰PŠ²ó<ÖÈ‡"TÑÞ«•Ù³Ñ€….gÞ…¸Ê$¬m„€‰²—rÿýÜcYI­”€³ÊR×Û«ÿ²¯ùF™a… TÎÿûRÄà€
+4ýe¬$MqqŸª5³Ü)Uˆ:õ#D•âŒÏµÖÉ%OZÛHu£ŒQœª¸’¸yÁ$® ‚'ã:B\ø9z8êÎøZêæo²xT0,„g¯åõfYerá¯“d›^NrrgùúA£…\‡hƒnëÔÊU H‰ˆ}¶¶Fš! nWž)NCv…ºÑÅ¤¸9 ©T%RãGi‚ŠHÑ9­y$n‰PTJ”á=,ÝòÍûŸ~ÞvÊÅüc'¹’™pË,¿ûF<^u(Û^ÿûRÄç€Á#M­˜±	{žéµ´–!µßZ@ =u©#`	Ac\ÿÌ1©¼x0BD‹&Œž	DÐáRóeì¦‚Ë±Q•»¡ˆØºËV”@c#3DQ˜¸×µ‰{äº<QTè!K¼‡E[™•Ý3ë­B`²Rpju¡  rXt†p4˜V†™ øÝ ˆÂLÀÌÀd…€	6‹ÌâQÝ}êxu¹.@‘PÒ>%*•HTØ°Â¢´É‹L½náŒa¡¡¡¹¹ù³ž=«ÅsoŠÿûRÄç Ì÷M­¼easŸl}†.Ž.«{ùÝ/õÐ½öØ®­y‡ÅWÜÍþ‰ñd€Wwìïj Ïn·	€Vì’@À Â-
+)¸Zc `4€/rœƒ6„*ƒ«e­)ë}Sr±$±(¢W±ÅNÒþÒÑ½%ßdö¡š‹yãà)’"…Xï:.Óë[µ·¨ùt8ô7A-ìõÛ2ü(1Çï¿w,o_SK·­ã¯¹?ù¾÷ûßÖék\Ç+¥×óûÿ¯ÿÿÿÿÿÿß1×/* ÿûRÄç (û_ì0l±~&5Æ ~-U™h…ò4¹AS&q$i^ØœqÚ¼ò?W%¸p)”¥qGÕÊ¢Æ;YØP\Èc'”¥)Kæ¸Ñ¥L¬eFt;£»:·k¯~öù«DÄã&„£ÓýöÇ€	Q¦A”‚)&¡ö Ùžf± ‚ä Z&6ó»(rŸ«²ÆU:Òét‚™“:¼áo?ãŠ'&ÏTYúIª‘LÁ,>¯Ërk)åü¤moÿ<ü±DTf.s?â»ÝÿûRÄè€ù-•å€k¤+w3€  £(¨ã†¢¡1)ÍlÑ€ Á‹G8 6%•ê»7ÜJ8ë¡öWŽçO-„iÁÏXôutqñQZ•­zÕkd75Ù5ów­5bòÒ»ú|"@¨€ìváw$ Ùx›±6€8ä)C>±øËÂCIŽ€xå·ñ¶ïI¿[R÷@&Pë
+Œ;<ªçV¬ÃôEªº&Çj(Üålq”–=¾žŒJS†fÎ–ŒðÌrÌ!ßõ›6¥1* 4ÿûRÄ¼€dùO=’€1‡ &)Ó-†ÔF2Ñ„@ )9šX¾Í$‘m¥æDŠ‰‚Øùä€©öÎX²±€âæIRÀ?Á¸Á¼`%ƒ‡îNž.•Ã×"hXFÄÍ#t]'h'r ËpÊµh³³ƒ˜yÑ/‘SRu3¿ózÍÌ¤™’Íæ†gËæèÌ(šŒHâ¹4|™ÿí·ô‹¦†&‰	 ]-2e@a‘23ŠE|€‚‰C1†ÆD2t=U¡5`y\aþÿûRÄ¼ ¸ù+Žà¥j™fv¸P  0D%ÅÝÌjì°Ujì8ÑãN"éô‹ýt™ž"âžÿáôDQvCæÌ¹uõ¤ð)eÈÑáÀ4CøJ[ÝqS´ÛR¥ìÕ -’¨å@°öÐŒ`d*ŽöŒ“g%*u­U2$	ìn²’BJŠ‘„¸ 9{P§\Ø!ôP‹Â_"EÚèmåî²ºÛ×ÿyä`áÀ†§ÅqæÅ÷ºyp›5nUðÂ:!¿ŒÚX º	'1‰ÿûRÄ½€a7C¹¹ È¥*÷´€%Ñå–^’µÁ(P¡aÜ­ÑLã)ô}Ø@¡ÅP"Ž är²TyÑÙkz1>–Ec«ú_ºíRšõ`$R yv#I	ÍLqq–4œ’ b`e´@R¢ ˆ¬R£j¤;f”TÛ |q¥)o–T£h¨c}œf>GNý·E²±N¤]P¥ìmÐQ‰†49èeªP ÊÈ çˆS€	¨B`üqEÁY™p²dŒšM.‚")p
+Øm«†	ÿûRÄ”€
+Àùm§Œ³yRžìñ†¿•d=j°ª³
+útöt;ü¨ˆû”‰3qb=HË*‚áRF‰ îÒ\ªeÙˆ\Ãƒ¥….€ÃoSu+w| y4‹³CÊ•@¼
+Äséæ^']wõTþÑOû’ƒ%eìïþÿ÷|ôJÿ@¦hŒÄ°»HàÔâˆ§I“TDŒ2]”©ˆ9um
+z¶J	+aå0ðyá‰e"§"¢ ã*”*É°0Z£WÿûRÄ 
+TûWì¤CÁ@&‘ÆxÑO|Žnßÿÿ÷ë ‘NR Ê¾‹@€IÒÎ§[£ý-ˆÆ§i¥·,Üª[ç‚Y
+, !m®Ô¦ÊìÛû><>wÇøV3vh††ê5¤“÷©Õ.ûŠ?¦¸‡ âÕÛVë  ¥<z³
+3 dx“& !éð”
+	-‚Ø@P‘™ƒ÷'\àht¿$NfèŠÇ“¨5ƒw.ÞQÁA¨ÈpžÕ}‰ö˜½ãÉžDeÜèÿûRÄ©€	èq&®$g‰G¤eÔŒ°kébO©wšQåDÓß[±qóœÇÅ)ªéØ"ÁÓø¡Áµ¦Õ"cÄÿÿÿÿë8úÆ?ÿ?üÑÁ5A€á/Éb¦w–‚t ‚ˆQ²RÄ˜rÁ£TóêËLÆ¢Ql¬ÙÓ˜|2 ,ÅÑÿÿÿÿõ^ÖiÆ†%f*°ú¤¤&b±‡#¸øé!«¬Ó.Qh€“Ž'™P'ðw˜“¬¿!o˜R/åQ¦â¿!Å ‡¤<3ÉÇ0¶1ÿ]ÁÿûRÄ· 	Ð#•³ g¦è÷4ð Œ0oè(ˆŠÖ1LgôkXßÿþÇFU¢ú˜–Ñ_xi][HS–Èôd°M ¨ËÑ|N?-‡AÂ»ïörÂË„LÓ%Z’­É·Ãlõ×üµf€W(uŒuOÝëý2èŠ´ëÿÙÑ­¯õ_J¡ª. (€ 
+e¡º.‚¶Ù9ú‹#Ñ3Ð"8„,RKA{Õ3Žj¬–æ»Ržëÿë(œKµþ–_&aD€`/¿4a  B™¤ ÄÿûRÄ €
+É'H=“€N$ëôñ•ë=ó0jI&L¶ÆkD€»ç\†h%Ôz0DöKÜ×Ú—äk@âÖ3Ð®tw^*`àvšú2¾W"½NFÿ_ÿò±GÓeÁŽAhEaõã©ôtyûºóô€™öÑZÓ¡,¤¨OÚúqQ¹*Î³0MÈFi÷M*ëJÃeqf×Äß¨ßUh;Ÿ>«-âjFl‹ÿÝ´ØåË3ºÂôŒîŸúª±Ea/üm   –O„°«¦ƒUÈ\)$ÿûRÄ©€	µ#q§˜­y@ê5—Œàp0÷FE•Ù~Öì¬]ëÇb î±/m®ÌíåøW—’ÔS_{à.Žü”_ÿþ_KÖÍÚU"ÎÍÒØ'g‡n6n¥dÿF«!@ñÀ#åÖÈ{h'·”ñ(IüS¸Œ<®jS¹|Ø™*	j™	ÌMJÃW„÷ÿýÿy&jÝ¥3<0æÍÈ‡Ø"¿ùPÙ_Ú@š¢íIÐ“VL!´H11Óâ=+Î`ÎZ6L{»‚nGÀ*ì$9€7OE»ÿûPÄ¸€
+õk¬”oùC-5„–†õŒ¬*LIfM,Ï5o`?Û¥šJ‹	cš`X³ŒÒÄ@aM•¢ 1…Ø!ø	$[ä›Æt'G¹M†LÐ4à É~\\¡*)Á‰V¥sMªüÏg}z§RMJ-*«KW5*)Wb‘áÀÉÄq'¾@Šq§siÀ„¢q@—#a*gH«NÈ¶F-®ÕoKµ8á“o_È+VÃ8ŠÝ+#ÄŒ1+~ŠíÿÕºàˆÉN²²jÆ­ÿÿûRÄÅ 
+ ó[ì°MICš-´ôŠ|†…RëÚø¾„:p
+2¹3‘,Bœ'
+°@=00¤ŸªºLú(~$áó¸”#]*ªŽåÙaä¢Â E;ä3ê«ÐÀœ†¡·îúR/ôíUPbE˜èåÅJPS6ý ‡rQ‚Ó;iüC¬0jF ÂºüIê‹b«hJ ^Puà\äYÇ@×¯ýë*"#>ßk°
+Lõß÷ŸþîOV1X	5:6¶ªžoê`2Ì„°0¦—nsmp¿²úÉÐ‘ÅÿûRÄÒ 
+aa¬¼ÇBš­4ô‰ÖïÌÿÞšÇ E¶rDÌWKÞ“5Øf’æU£aSk®mßoÂÜ'¬ÒžéGêòV®$ª¯¯‹Zƒa<ÿ?÷qlÏî`Äòuo„dã¶yB‰=”åRøÄ(÷”-9`ù.Ã%• -µc.xd!»nƒD6”’7q­aáö•@Jî&—öÓì8ï¬ñ³¦{4ýõ6K6•Ã„gÍ²º¥ŸÿDSŒVæSŽœµ°îÿ<=“À¶ÿûRÄß€Jlýi§ŒT±@,hô	æö:Eæ{~é!¢]ÕML:‰NuDùDÓ9ue™ÙöùàR‘B@òÐX™¼Œ7ìÿÆÑ
+ Ï*^Rø¥ç¹½üùè“4"Ê´,°äÆKl‡—ÒÿÏújñjç»§Ý´­Z   `<ŽP¨UàKjcÐ’TõV¬ôa<™B(ÑHïÂpù)üwå.¿ýÕÈ@9!dÑ¿ú3QÉ)„£§'±B8gnŽ›ßGÌ‡"£&ŒŒ‘Ex3ÿûRÄë€PÍO¹—!,©‡~ƒÀpià  ì°Èùc#u7¼Ýa€'˜'ËèË¨Ô	ËˆïO¬³F¡iÁI%™ç+ÿôØ°‚cOUÿ#µÊ[b”¥Ô¹H£±®…^Þß­ÖÂÛ×ºðm£Ÿ&u   Sp/’`‰D+ì‚2ƒ„É¬¨°w­Æ+4UÓæ/³ž›LÍn£@aQöÅN ¨ØÿÎ”:n“SóQe—ß\Ü„òd"µ¡i¹s='ìp£–S<¶å*P°ÿûRÄæ h·OM$¯)}¤¬µ„·¡á0ú†Ð) 
+èFÑ½CÂ>äf”ÏV£q¹3ma¥Éès1¶ó]³—×¨Ì0öNíHéÍß@¡?‡oâML´¡^‹
+ã›TßÿéZ+‰æ2Sò…)?õˆÊùå9šÏØ³\H˜ª    (ZŠ(&"4'@D  Ëø<ÈDÖ–Ï£ñ¬\'åÃàrwéy<µ×ÒaÂBâàè5tâõ¢«»æ;Š)£*ÿû3¤ßRJb™[V±­gDKöÿûRÄæ€,ýO­OAt©5”‰éÛ¥9]€IMméRD˜ëDf¾ˆù¹W˜Di×yÙ#b”‹¡Lê[eÍìØóõ‰@£4D„<rÜé¦Ìè9LÐÎÄ·ýn•ËrùÑ¿ê¨’\îvö¬›ªHƒ²µ €	–Àch±yâM|ËùyºöTùÁ3’viHÊéÔ$ueòöþ?÷Bl"ŠXy'‘þ$Aä#99ôNêåt¢åææncôªÜ¶§L|ÜÜV­EˆóÔ'ÿûRÄéÝ'I¬˜oI~$gé–é'{¦é¯O¢ØâÃ	c+õ¤¤¸(›¸¶§Ãb¸C ’¸
+1DÝ>]
+âŒ,[T‘np6»R»p¨£G·°AnMVR˜-+’èÇsÈûÈA€ÎBjB»”ŽV)íÿþŒv"„€ )ƒ*s‚%üÁ¢@Š°[»'˜RÃ#nÔ·J-®·_Ée¿‚”Eâ2Tè±çõ˜?O'‡	ËüûÔ>ŸÙŒi]C™Æ÷þysÿü¾,‚”‚‰ ÿûRÄç€¥#Eí OIu$¬u„Š'#½è €+qŒr1K¢^J„–™€:K£ƒ¨	~£ÆJ’‘¥QœçÈMúëCÉä .ï‚!u57ú¾Èê‡I-´¨µ+•žg-\+*v±÷ Ÿ°.@  šNˆÚsŸ
+"ê±ö+"ðoàªÄ41òß	}3Q2-ûÅF½;90MÕTx¼1ÝW]˜ìŒë'öP©1Jvjïià”Ì2)\È¤ciÿÿûRÄè ù'c¬ SñM$ké‡ˆ{!6’Hg€bôç©m¶‰4¬iÁYŒ’
+É{¤ÐZžxÛ¿]\ë=ƒcGAlOé¢ÓÉ òÿ+ÙŠ›	Ë 6O}'gÿ—*¡|ýã–“0©IZU2Vg";ÿÿåt¬; s_¦@ €ê{	ôÐ?‹oGa†Tì˜ÇäÔ4Yå–¸©@ø«p65øXº	Ñè™©_—]íàë:Å¨ÄÈ¥&•qdYX‹ì¬xá)5}üÕ˜ÊjÎD_»¹î®ÌM\Ô0éÿûRÄè€m)aL<cÑ†ª©•Š Öÿ¹%!äî²š% `¸“aœH†|æˆ—ál	¹YµÁÒ"¨‘S–(¶5ßýì…ÄùÍ(Ìð
+˜ø|¿ÿð( ÀíØO2.ªÆ\Z’‰^fÏù÷­í€™€•4MM&Š€ €ÙN~•`ytL<8°T"  "cÞvŽ	V2RHh0u*HùàT¡CN†ÇÆ¯ïŠ Y½dš%U‡íC?ýkŒ¬ù$k3"< X7ˆ[ô"ÿûRÄè YL°QO îµ„®:1.É­Õi¤¤S U“!*â˜
+#Á¼ÂXH·;isŸh—éÔUŠTÀt“f·^µ¡#0¨êÃªbšoøg”Âžoþï²YàÂ†sÎÕt_VS¨·‡ª:…Ê- °,Î¶©&*`  
+0c °LJã‘³@Ð$Æß× Š¬º¼FñG*Â2šïÞÒŸ˜.²(Búm¾rß½ÿ)=¾Ã&1€DUŽYÂ	3¡:}&Žs>ÿ;ÿûRÄê |ýSL¼ñ	ZŸ­tö¾v³XÄ‡â…&` €Œ±;QP%ëöô”6VÌÔC6Â½¸r#í…"X	7çŸââ¾Tt33ïL:rÈ,£±"»âO¡šÓ#®s}w-Š¤)\=kG&.Ë€ÒÉso{0«•çQ &	H‚‰ap¸qPÄ×ŒÆVY" ‚ÃÅõMÔd0LAw#ÝÇõ†€CÊ±—/ž¯#·*ÐUÛ!½›3Mû®Ã¤ôµ³ïÿóÕé®k“‡àÍÎçæv	ÿûRÄæ€)SL¤Qfžìôô
+<ÖîÝx
+†BL´µM@ZØT  ¥Ý™‚†…_´¥¢–¡œf²)svŽõ³Ð2ž?%+sÁFSWš•ï÷¸[øÿ29júÆ!`e0etéOìn¨¿ú«#r²T)
+9ã}£O€® Fv§ðîºŽÒ…„ä}ÇkLÙíÜ®qGg›vdšòéµ¸Ÿ|€Ud_kE«¹lùœé´móÿn‡>Œ¿qË—|Se«ÁT\Ä¨È¶¹C¯c¡;õæYïÿÚÿûRÄç 	'[¬µqR›,u†&o½²·"ö 4.ÉV}ÿëã±€ ¨ÔT£¸¼þ­ÓY¬Pá¾&€§BC®FvïšÀþ³œAÑ*$ÌË=Y7¨üAaÃLê¬ýeúÉO_¥®7<­„çõuÑÉG3	4áòç§ª1Jôr+C”CˆŽí@,Ò)¶äA LÉ˜­£;‘5(o'Ê&9©<Í,GÔz›qyóªþÅûrÖA%T‰GÿþÆ%k‡ÇÁÙ‡Û, 'r›ƒh¯õÓ¹ÿûRÄê€¹:î¤pÁwhu·‰x†Ì)À¡¯Ãõ-l 9  ¶Ô…0H0€ìÕ½ó†CCð,‡@1‰Ð€‚"C$ÆlZ*ÞõL>”[Á€T­C°7(VÏw?f)[;‚'nmR“ÝXÐdWÒ7•˜$€B)0VtFzh+š @`í)c¿é´•ÏÔ7æveHÕ—wé_Ð)ªrX\ˆ2âÙL¦3T¬Ô!î†2:vRç¿“×G}(¦Ec"™;¸èœþÆ:ÿÿûRÄâ€”íGM°ÒÑt kõ–o°‘«- ÇÜ6°>`ÕÕè (08bŠÓ/Ôfµ>¼Zj‡Îz$±*£­ë½°=þï&Sº’r«RÉ"°0ˆŒà°>X¨üj`¨Jw¬‡ÍmÓ«G×êEú4ª ]$RAC²ã	 ²ã
+h³áAŠñR2mÇ"A­¼–ñ8¦ 5ZGZ½[cÂÔc3ü>pËÏS“Ÿ^åŒæ!5Ô²ImY?û¿ûÓÐ3»C,x  LÿûRÄß€
+¬ÏO­RñZš¦uÇˆ¸¡p¿@( %ëaoÔ#\eÈ$Š” ÂO-&v­ Ð" 43áyš‡ŽÚÜ˜}gÞ–¤x=£©ÙÑ‡¯)„òðB\‚ù¶JRyùýäœ±¡Nø¥¼>eZCûžßèÜÿè!$!d„ rNc°ÀXr–J&ŸqgÄ€-ØX¹IfE²E‰`YüÚ#•£¥$Ícz¨\Ø2e9!FiY@’nPys¢Üï!§ÄQh ßjdÊ‚Á‚íZ‚U¾HíÿûRÄç‚ë$.è£Án¤eÆ §m³ÛÿY  V‘ á$pÀÒ
+1e8Qç!r‡¦*v“c«™¥‚—gê¨€ ÍÖÁ2“fu(•­¤túq4„‚Ê}iÍú|ç/ãŒ•pr VÁ4+Œ² Xpðgs‰k¢À7åíˆ¾6–õl72æÎòxè<Ù.Ç<Dãƒ–#áôFvÆJUÎ“nÉµ§ó²ižìjG€0@.˜?í@u—€'•4»]õÛ3€Û«¼ïÅÿûRÄë 4½%N°e™£¡æ D¥ŸŸ©2`BA6RœloÐÑ„MÅ†•Ê˜mñµŒÔìMŽË¶9±³©´Þ¬à¼P»{t\1Ê§¦±¤D# á€p Áå%$Û–Í¿'0/?(Åh!VIµúÎ’.™.‰•ÑÛ8»öl^ƒ(v×\2$·€ã€±@n9ß±aT^%á‰%O'|ÍµGï¿¸÷d]Å$ÞÄ§J ‹p ŠÎÿ´ÄcŸs*…ëüˆ_çûþ›îŒÿûRÄê€t»/¬¤râqž%Ì¼x]i²B@’_Í10’½R6Ü@0A$‚<‡­hHFBu'”éC•ùõkºIæ°JÒT9
+¬ù­é[¯f¹«líÿoù<WŠ­cüKQü™3Î»QñïkëBÌ“­Ø¡ÑB#é°ç`ò'øü $nn óÐó|ˆÁÁÐÄGR,‰%æÇ’r¼¤¼®¶€a‰èHŸëb";Ç¢S‘!”J~9Ô)2‡æÅäE$ËuûJòŸr¨$÷çŽx!‡ÿûRÄÈ€!A¬½-Édª4öù•ûår¹œ0ŽÐ)2JHEä¢áÁ ¤¨´xÁƒIÁ%$&¨-f£SáæÕlÙÌðÜƒl';ySLÝsÓ:nû‘4¦‡ÙÕS÷k Ha€{ÅçFÞ%N*  Óà"ßÕ8NáèÒs¬Ÿëk.ß¡ºµ’)£½…Ïa¾ÙšÞ¶ý²²¦CÀçPÉm6Õžu×dº¸1K¯¥¨$LDp&-c[W¬*{Yo!¢³ÐVN.EÕBÕnÿûRÄµ€,éY‡˜s±eê4öyÑÎp—"æª}à°“õ ºBNÌ¹w½Ýºp]Fj¹f‡@Ö¡;Mæb,{–GÄŸ}v'òU»¥c˜HpÇ!áåuÑîÖ÷>o\ ]ÀÀ@ í•g%¦LÛŠQ‹¹WŸZ¾®€Ò²ÇÊÕw]zO^T.÷~s„,52;Bÿë»Ý])Ô1„b@]bŒ_¬+YvWGqÎÃ+v[ƒ‡•ØÑ~I@q€»bW\"Ij <õRŽÜÿûRÄº 
+<õS¦OIiôó
+X#¦{Ñ•#ŸÌ8(ÀÄO‡[¦Cì\4/[ß°mOÿïÿùË•&¥O½ÅÐPêÎÌ€H#¼4
+€º! È9>ª#‘zcôgpÞ#ô%Ñx’cËâûÕ LƒÌˆã™„º}¨ew$ŠÉR?uUwoêžÜŽ¶Uq0¸L­·ÃîrE 
+I@
+Å“ø¹—SÀê.ªÉÖñNÔS‹è£ Žýg«^œ¡âgm‘´I¦_Twç	ûJjj"ÿö¯ñŽÊ-ÿûRÄÅ€
+½U§˜¯	Dê´ÁŠpé}s·ÃãÉÂÅ$e¹nMÿwÚ €.9À¥¶èI(~Ø]ó¤YIÅnêñä9g;8n$ªÙ•Ž›Šh	ÕÜè÷õx†³n©² 2Iº˜¦=íÖ›gQç¢žÊ¿äî],ª÷g  NPxéÂÐ†—âR\lŒ'´ïU‘”ž•P‘@$/ˆg½n²r*\Ã5õ”e,ž$,wìû‚”¨V£¹ZwVº""÷OtÞ5×r()ç1L“=ÿûRÄÐ 
+<õWì$iAHž«<ÁŠXÙÍ˜F'¼˜ƒ¶™â  ´Ý zv8È)¢{šEñy(ÐÒs°©¶¬7¯›\Ü—ÈA2"kæ1liÄ‘%g@Ý<…ÓÅ?ôòÁÜ‚Úzj`…¿eÍúeF¡ÖÎÏ+;HÇi™(ž‰wWØf…Ue 0¼’-9GW/N£_BŒ	ÃéeNY”! ""“DqÑrvÎc›.lŒ¤ÀyV˜Í•œ5Fs|ð‚‡rÂŒk2àò‚ÄÆHÿ@T$
+ÿûRÄÜ 
+8áY§˜oJ¤êôñŠXnÍÕ…Y*  	ÐÀŽœÑ
+‘ÒìŸ¥´BH%“Š¡H‚À¡XŒæbM:Wk%…k¡'8N!B0%‚ÍhXs”C•"¦U7ýî¦Y¶¾¿ftw4¢ÊŒ0âlŽ‚f´ë&8ºÆú%›  
+XJÆš
+ta-W£Æ&Os‰uwYe„zíùûéÍó”ÍÍþWÇ¡Ü•O§À‰ˆ8D£øê{·E±ªŽ5ÈQL¶}Éz;ÿ¡¾þ½PÇ3ÿûRÄç€ñO§¤¯Iv¤iôó
+a*—ËåN‰€ MªK^Å%n všÓ‡){Ø›ƒ1ŒzìÆs‘f·Jû\‘sÇb³Úž!ƒCˆMÁèŠÆzÈ©7%pjòPj¢d:>ù\Û)Z­ÿµŽWZ—K¹È.ÿ!8•Rªƒ  î” ø]V#S¼Õë8,•—É)áŠÜÈ“MåPYHíI¶e¿jà¡ @ik€O3TÄéFUUV‹Æ5q!t-VÊÙÖ[ÏçÒ«ç¯)P£ÿûRÄæ€D±E°kÁ£hpô•yK¡X”Dª + <³ ¦,,©¯×4p°)$¬ÆNyjUË«¬ãpë2nË½f§4<"KŒÖ³U°©2hè”}|ŒhÄ(b?á™6µO>0‘ƒ©¸Á(hÂVíj„AÕ„ÜšÆ’€ï 2z9ŒBÂÀVFVâÄ¢Oª3µRY£+bàLœ	³
+L~ÈBŠ=4•YŽœÃ%ï<&X¹B…Ü¦ÞNµUéùÊ.Ç¹Þú}	 #³ÿûRÄç€å#AG˜XIt¨)„ŠaÕƒ€Ð6êþ	\8‰ð—Š"ÓµwØ6B“<Jž×f<:&Ýì‚±-yß““ŠËÍÙØ¿4ßRê,öÁ“«˜¨X«dâ‚ÌR$¤’,j›UÚþ…­5Íô#zê Û
+sc±‹¡À¥p7§JÕ¬ûµkgeJì¢u¯½T0Ž4¼¤eB)Ì¾q	|çÒ?“d'ùùmÿ/?åÁ•«õUÛRÿü_²õ'X,Õq$RPþf¤`jfè ÿûRÄç ¤ó=L¤r”%–P4**€¥)˜¼ðü¤X¢g`DPuÊ¾þëûe‹Cq÷sS0™¢ñ	ÉÒÄÉÜ¡¿É?Z?òîpÎfuÑ¬ïÄtqc=}ó¿?ÿÿþ¯‡„ô£êw5§sê 1DW—}-’2,Àn_¤nÀÔs,1 Úƒ‡
+„±4È@!TËËG‡ŒxØòlM¬Ü¥A¸#'†\d,KÄ$,E(^ŒÍ“«c’`2(BZÜ	\½ôfí!¦PÚvÈ¯ÿûRÄæ€
+ uÎ<cb‰Ö¨Âï„Ê#¥Éè.Ýg†BŸ… þqŸèäÈÑÊÅpˆ¬¢" $]¸/è(y­â‚B0L¨"H“Ô#“#'Õ Ã‚‚Cø¹m—þw ïA_°YÆèüÖ}¤°Èñ‚A.Z‡2bú™ ˆ§’lë†àví4…{-¹O„±Xàùt9b¼v’ÜÝLiâ6¥7fæ÷s	\¿-j§i±¯_¸[Ë÷¿å~ë=U¤³[<¯çn÷e·/©…yÿûRÄë€	”åÎ0c¦¥#éÆ0ª˜Jõk|š˜—Èd±MéþÙ½cæ}Ïxê¦åúÝk—ïPÐrîÕ kó“+]°B ¡—,<ÏÕ*Ï¼  @-«‹5Æ‚ÏèU šhi¹3UÀ°eÍ^llkŒÀ¤{´J¹¹Ó÷³ÍTÊ‡ÁÃùgÝÝ[[¬=V=à¿ÛÇ‘wŠOÒ;&-­¾š>#ß17|kV¿½³˜N1Èù•Îføú~Æ¸£öØPàù[1ñ5Öc·ºÏýãÍ1ÿûRÄî µ%5íá1]¥*2³]ü]€b°1FPTâ6kÁƒ@Ã šõá¸Ýy?lØ˜;É€¡HBÈ¦÷uGI¨5¦³eñc˜…¢Öîãøw]q}ö÷×ñs]mç¯ÛèÃe<Y'êæ¹Ü¿ñj   ŠžùPA VÖžzò– œg  &<ë¤þ'D­»ÏÊé”$A}l¼žáëåxŽG0Œn„[N¹ƒn­«â¢!ÀuŒà9fG)šaP.‡Y¾ÿö_~ÿûRÄ©€E9M™§€q›ê#´°¼s®DWk4÷EëjWæe¯çØºc6¶ ½n…@ŸtH¦dë©,8!ÿá-@¤¥S¹+í(£‹ú…Wƒƒ€ÅWÊ±Hv]ƒÉHt¨PÐƒ-¬·»õÆqxíÁ.i«›Ã9Øø0¦E9™¾»ÙšêÏJ˜Å+Ÿ¿~Xã€³ôôýhvj‚ÿôÁàùÀ±ÃõJŽqz ¡†
+šp³2£†l"60ãC¡F-’—¬Ó0Áh2J9ãÿûRÄŒI'M-0rÉù%ª§ŠX ®¤œèº…Í…R4—âÛÑ“d¤¥Iž&¬QøÊµSµëFÞú% Š ³8õUøtH†!®î«7üÕ$Ä2:ÆÏ\ùi7ÿoD1è€ÇV ,tÂ‚ä„ƒ/“¥aƒ§FÎla+Î1_òjäHeená[JC.8BNºÊë#ŠÓº±ç6<¢mlµÒÚ:X2v‚Î©jEgUÝ6Ù°é ³[tý­+ŒÆa&8²Œ0Ê"¯ÝÿûRÄqƒ'Nmä«ÁÜ¤©É¼•xµecÙJ'-´] <œ¡×Aîo8…Så©PNâH­‚ë™à¼ÒAàIÙPP(ä8TÖxä•
+²ähnÑ½Ñ U%^]Ùó¾ÓEäp=ÁHù3ÿõ\Íªßþä‹nðz]KËK-óéœXõ=5DH(H 4¾¬Œ#àÆ¹Y ÂÔU—‚$PT°„Zdy%´ËD(vg}¢––û2P<vˆ»S~Íÿº„IÉ?8Ûãüûò®®¾6Š1äÁèRëÂÿûRÄW€ìõVl0rÁ„"-0ößõ£¾§*õ÷æî|?Õ7ú"€êVÀHÃÈëÅ@h!A!V>8%Êcd’³ëÆ*o~{šSF9?¯óè
+'b×í;Ýd08Œ»çáëÿfß©Év¯wz²<ŠßÐ„iˆÈÖ„½ßJu¶A-) ;SJw¹E*iPåùŸ’—áæ†±·Du5YÔ4­^Ç­×:…¯/€ÖÇE5‰‘eI4Þ1ŸÏÐsG<òÓŒ*N9š!¿Ÿ¾W›ÿûRÄU
+Õ#g†Oñþ¦l´ó'[BnèÛ}ÆÜ¾ÿ{¦i
+VH¹$Ï#L^#!XG™ad èÔ™Bö"=ÞŸ}˜Ö*ÅP IÐˆ<¬ªaUi\ÿÌ¢µêòzQªKb*+-NH')'Ý¨9FÉfL±–±fó"v©ÿ+áÁÿ=ÎšïÎ§ráÞ–öÒq×ú‡­äˆ~Sÿ®^Å¥—„Øò&™yÌX‘ÇB)>ñ&´¯ †4âtk#12ÊÊG‘‹Jß¦Ä¡Ò–åü—‘ŠÿûRÄG€
+Hqg§„ÒI9œ.|ó	ÐR¶ŠdíƒÃÒŒ0=³f/HXHÊxBhKh”áæ‘E)Ò
+H*µ©ÇIl¹¾?ø5?%^‚!õ*83tš0<ù)¼h.#WF
+7þ¼çé×ïßó^˜Å”‹}E¶’:ÜgRLQNšˆÙP!©Õq¦4h•É€9 Èˆ@MžûIÙY"Y|ëŠqƒ)Z”@Ï#nÝù½-­ÈéÁ"ÊIa €.—°º…=b]EÅ‰,‹âæU8º§TÿûRÄU 
+ éqç°aáI-¼ôŒèmÞ †Ç&@Tä#RáÃÉÉ¤pô²lå.¶ÍA¹¨E¢eTÐƒ`0Ð:t†z~¤+Åº	¸YÍq•zØ*Ü¡”ÔT$Ïq  &ÞÀ‡5—ñþ7‹øš|i†R	 @/›f‚£¡P,²‡aœa0I°4
+£yû~–O ¨Òú
+ç¿ûú9ðÅ&ñ_ös6Jwò˜oòUi."biÀÎ³IÐÁhRç,É€ˆ£‹ŠµÝþÿûRÄa€
+<“iæTJ’ltö“¯f\	€Qå@ƒõDRX>ÖAPr»w¥|¨¥J/¹zý~çdbº…<D¿¬$Ž†CH)d³pÅ^&Â¿$Ë$îiÅœ+¡êÄé+$}[?3a6®ºµRSs¿{Ö @Î¦P›•(
+/õqû³9;^EŠB¡‘ % %“pÂºƒiC“	2l‘,r4Cn‰Þ7Ïyg[ÕöÅ“ÔÑ¤ÑC±Ïoý‚TT)WÿûRÄm 
+ Õy¬h¥1C‘íõ—”ê3<ï,³Ð´cqtFÖ}Y$ÕIuÁõüÄå9€J@¡-?ØZbVŸ‰Î¯¸Ni”LK®…Ïco´—ßoŸš"MP$bee-/&·9©,eìV—X€@çþQÌ‹ç `‹ôU	 $“p=h•0/Ç‘-A0‡òD¡¾J€ŒåÀ•AëÎ-aŒìÞõ2*1‡A³áq{f{a[U¡Ú÷OÑöbJßþ«k¾Û'K;½0¤1¥ÿûRÄz€
+,Ñk§¨o‘G+é&JF¡Ð
+¢#j 2DAj]\pA†Èq‰Éh¢?mFåØ9©ŽÚªMI7â¸¼°[B´ÌÛ~eo}ÝsÏÄ¾“÷SKÿþô£x¨ä:g¬R ±aÒ* L¼«a™ùè˜³¼@)”UM\¡<pËÏSÇ˜*y±ÔK45&§X0à"JI\·ÎˆŠ,ðÓÕÖâÅ*G³¨©Ü4›¡A‰ ¡…F(•…0‚€ÿûRÄ†€
+a'g§œOQQ›,õ‡ ¦ài—*ÃŽ3×1.V`JV†'®OïŠ<W×«æµàÅ¬ª&HTÉ©RÉ;rsÇ¾Çzòµ5ÿãj   bƒcŠ@Hcä’Ô8ýd¤qkKÝˆÌÉ‚ŽC‰,*LTAÇ!Ã€ª°¹³Cè²!ª ` Í©Ôšj¨f˜8ÆaÞ«' dƒ”Ãçô}Ô% ÷
+Ã0ÁêÕ÷üYîÆ`N]UWûuêËƒ°¾Ç¬úïôÕRÿûRÄ€
+e=,°iF‹"Bºð ÙÕ4yó4U{ÎÌ4ëÛWÞÑ¬@ •"“J„" K’öÁÀÞ£9•å5ª"ö—Íô&Š(•`pÐqðxAUßs#véÝë­l²r%GbÍ$¶¼Jœ
+4šB$À¨ewoßüµr•(à€Õ¾
+ËyÓ÷Õ\ñËl­¬µ´ëf”PþøkZË÷WXMääYøbrÔbön2x\pÿF^Æß*êrÛ,Èäi@#6;Æ:(¶§ËîÿûRÄ ½1YÊ a›k71€¯T7!ËD‰_´W’(‘OÊDb"Ho¦{Äí®>dFï¨Ü ŽÔìã`c•ApÒƒû½ÒPÕO;ò(Uñ»à ˜d˜  ‰(£B·ÃKäæèìÜÖ8¾ˆò´”Ü¸ïA|'–#%¡.  ýÕúý-	Ô_ÜÑTýkÐÙÒ2£Žt=íXÌÿÿþ‰¢)Ã¨ÊÉ”[iµ¶ÿùm_qbX€EkE£€  ‰Ð
+$„±BFÁ	Æ dC†xQDH”6_q"ÒÿûRÄg€	Øw¼ó 1{¥kµ–	r¶v®¯»i•®ƒ—MÎ«»Tª,Ü“KÏ—ßÙØ‡Ý/juÍ,¤"íJ,	ÈÖ’ˆtS™ `—ÿôy_ýmVÅ¸   Æœ©YEzÂ•?9IŽ&nk¡¡¿ð$ôämžå`e×ëÞ~lìÌQ]+mŠ² xxYHÏrS0­k†*|©Sˆÿœ²$_céé•ß3E¦Y¹‘z×\IŽ„   Åk`ÙÆÄ;]¬–ÿûRÄn€‘%W­S	š$ªõ“iíG-Õ|l°¢%P¨0ã‡ ÄèGîžåüwú½%xÐéæÈpÙúM…É{œMÅŒ¶¦áù¥/éñãæåtÉEf$|½?›Oë­4¬ËPmyPãxó:m÷é›FÞH±´Œã‘]ˆQëënïõiÎ4L¤åªßþLîü3þÁçA€  TÍ5 %Fñ±‰s§ÁÎ¼Hý¼”,Ü  g³¨uøF˜Š¤û‰£;”_¼ÞŸvÃø-Z`ðÒÿûPÄg ±;OM=B5«ki‡¢*	ÑöO×Ð'¤xÖ‹ï$´¡x@zŠì(Uü]3ÇÃ)ðæ˜C=‡ðe¢Ý÷ÎèL#‡è8ö6hòÇ9	 Áª()Ï]Ïÿÿþ2Ê•4Aê­Ÿ%–F X@ªL_©òÝ:’u¨™|v’¦€)d-£·ü·!RÕU ¥¶µ¸ž9­v’œÀÐ8#„$;|–¢†ƒ¿T®gÿö×G“#ö²/’Öi„7ªW@ña÷a`2 B`>ÄœÿûRÄ3 e%gì Qhœ,4ó!`“YyL†…C‚mHüò'‚&&Kß!3s¡'cÎîÙ/Ùž_¶–ÄJL#ÕŸöü|Ö¸RÝÄ¿-u¿ÏÈ¤òøžgª—À÷ÿlìáX¶Â\¯Žª¤HrD
+iÀ"u4(y‰´Æ’°Àš²ñl=›*­×>Yg—x	¹H†/ù½JÆ+‰ÿÑÊR#n¬¬€‡:áò'¥\<‚ÂS+BS¸,%u@€6B	ªÌ•	é„ŸÊ2Ž.Ê3DzžÄÿûRÄ6 
+§g¬0GQH(õ·Œ84•DÅ
+a®ƒ	Qm‡,”ÇKÏg/ç|¢‰Š­“#mêA€Q.Ñ ”E¦I‚Ò®$Ì¨
+„ë®¨ia£5 ¦×ÚÈµ² q"21 ä!Úd;
+wÃØže[çÜÎ±Gõé­ZkáwÈX*Ú×¬Æfc’9µÞ<¥Nn©¨pR³¢PÒèè¥ï(§¤`Rëwû]­Œ æË¢#‘^…ID	ž\Õ\öõh§\±ø£«!a	$)ÝÛÔó„¶²ÊçV°ÿûRÄB€
+4·E­°I¡Iku“	Þv†c˜Ã5hÆ7v=ÛSz¼æV|Ïßu*6›T¦gå`JgF†}v¶00 ~CœŽBÈˆ;íAA¤òàÈÄD¥•bëd¦¨£6Ë©š»=¤1]‘'lï\óÞºÜ•-lý§Yšì9%“©BÛ mÿëv±°d”á:G	ƒä+‰ EÜ—õ¹”	PyT–]Æzö5ó-ëEÖEüÄÖÁL†…ƒÉéé¢g)ÿ¶²}QQwF»óëÙBÿûRÄN€
+ù[ì$­9AŸk5‘–nšñÈª Ë›I,‰ e·„¦E&SîÀÀy	Æp:ö„³c4–~pxÂÎo|e XXÂiÄ4AûÜ¤à#yæ<ñý—XÄkÿÿüúù>ÃäÍž mÛd‘´KÊèvÉðb5šÆ˜jÙ—ÄÂáåÎHs-"v…bÒsÉp¹ÎÞ¿},'³²µ–%h†0?†æœ\›…Áœüe9ÙB†Œ3þrü„àó§^¡N ØíC‚wT	ÿûRÄ\ 
+„sg§°ÉyÜ"­u·ïbXDùýÐ”“LÙUš®¤-,ã„U ‘Zíµ²@<^¬T÷€=BÄAPIô%(¨4ÆšZø»ÿ6f{¶³[6±	¤ƒ?*§}EKæŠR,Vžœï¥ßÕ×[8¶Ehkœ‡|ã“õ~’*L,‹e0­Ç•‚lº2®†·3Aa³ÖWêSžI9üØ¼dŠ»OÒ?}#Ew‚ ]ýÕ]9o{¡}Å@¡Þsÿ¶EÏgÖúüß™­Ãÿ¬¶ÆÑq²mÀÿûRÄT 
+Åk§°Q!;™.°ô	ÿ²)ClF‡K		Š0"ˆ„K¡QŒÄIH¯­È½&ss;Õ˜‡Þø·pŽQBÁ”#nž	zàkz€oiË§JgÑúB"Ø´URª@H”â|,T9bt¦4ÕD„q6¨ìr–•"ÇÃ0…4ì"¼¿$’¥‡±À®A›…†ýëFr¢òŽËYpCß2>äÏÈ@ËxŸYÉPÝjj¸hP5|ƒq¾/0/ˆÉÇ ¤A!Pì”¼mR,­ÿûRÄb 
+\¡s¬$CÙF-|öàÑ•(+=´©²J“¼>(Ÿ÷Bº¤"ÔÄ)d;™ÒoÕ6dÄZ¦ôMˆ¶ÒÛ™¾âF5$ä3	¾A4–¼J‚ÂJ×Îd4ßZs†ñtsERÜù²…:.—é(ZS¦b„[ßc8
+B31¥•_Þ§¦šÜ]ö5Ob«aR‡&TlÕ&¥WClA)aô}@+»Š%GEm8$œÌÈH}í’	SþÊåUB"ÙÁ@ÿz£<ÿûRÄm€
+%#oç°¡ÁJí|ñŠ ŒT4›Pi-TZúÞÕÇ²]š¥‘?ÿ¤qJ¾‘‰—`Gä"’€FNPZM*aà3LPBvI,‰k`v¿ ¤=Í÷U©Ù4<y©CÐöþ\SyÞI&†°“ò\ˆÁÈBe»"îŠø™× IÐIà*‘ŽuÒQlê!dnA©/µ3Ñ(fjaXÆgó¬îª@ Á@ eÿ•ˆ”unŒ©$ÚfvQš™Uµ¬¨ciª³¥Ái{à¢ÿûRÄy€
+1%iæ®=­<ÀŽÀ@ g ”ÁM›‘¢€ìCŠØº)»ä²0>Ç dÌnÓXz?‡Tæ}ã}¡cSåŒÊ¦'ÿÿÎÕ•}r¹Ý³ÉÂÇ§ßYqÆ[s K!¢1wpI$rP\nA
+}N¸AF£(Ei€j$¹ÇAØày`BŒ Ž„*Ò˜ÎÈÆ¸òUØZ„kÙª–þŒÇªv3û¤õÚ™îG(—51‰»bH«Ò€û¶Ýih+•_„²‚ƒ'q=¦pX¸®ÿûRÄ‡ 
+a¦<LAH«5†ð§zmkIë[¡YPâ‚Ÿ¼­YÀþ­_zåßNæ(T £³™Ûe+!”I™,8÷X¢(¤F  r0lrPû§q„òAÇ:Ò‘1DÑ5ÉRðÙòj$7]z®­n´™àç/å•A î;'C¬Ò»iš«+sÆ3—û ‚+©õ¡=I;£»e¢‚2ÀëÚÚ,ŽæFËG,2q3Õ|_CÖTÀZÿÔ'®nÓÍpÇÌîÞG)mÞvü:ÚD³ÉÿûRÄ“€
+<Õg¬˜M8š¬)ŠŠ<qVc¦Tiú¢U<6<‘·@Ç @Õ  i˜~Õ¤ø(FÊF@b-ÁÂ¢$ÃÍ1½öSDõ÷~híªd]¨eßó0ºÅ€å-eÊ æŽº¨Pp
+ŠÌâªtðˆ Ûÿc²ƒ	d-€òÐ¯£<×,“È”‚Œ-€zye-¼omÏ]²™ƒ
+½Q±&sWM½IÖŽ¥RªFÛ}Xµüë%‰iÕý)uvÿûRÄ¡‚
+<ù_¬0JÑ7+µ†	&äU  Hylf°‚(Fý’-ÙŽ²ü)Iãºå
+%»F~aÿ£ì_6©&Ûë@ ›­¢Aº|Ëû-Yê™ìf–«]ëE«¿¯±‚:.…rì æÿhÝ‘$òñ%…T[’D€|Ÿº.“ÇšP†_«í4žàÝœ —–ÄgO²|áQ\ún•MÙŒ¥ïU&¿F›"¡–(?x<<•`ïÿé5­ÁËQ¯ˆil qŠ!:£[ìÿûRÄ¯€
+XaIí˜NF$«´ó	Ÿ-W½}ò8•33Ë]îZW\s˜ä_±ƒ÷þ×¨7; ÌîìªB.ö¯ê”t1*wôßZ© å²Ÿ€“3¡TL1š¿Òõ§%¼‚ŠŸ„XÝ¿u™ŸwÿX+R
+á›Ä*-WòwþU(çR²²-RÅ%PµF?ï8r	LÞ-¥@4h‰}¥±ÈÌS…Ú#hÜnNƒð¼¡“+–©d´ÝYé}ï{¾wó›ØY¼±ÿûRÄ» 
+ûKí0I!CŸ«õƒ	Ÿ»M›ÿýÎÉÑM4œ§ºÅ…` n7Øu©Þ»¼à=wÖ;RPy1W;Ûæ·ò˜É —¦òað{Yéü×öÔ‹~e{Ö…¦ºÅ…Èœÿöª­8×7þ‹œp.	*ÿïûÛÁSl´ƒIï@·Fà °ÔÂbô)IæÖeÍ»»ŒYRQSº’¼Ïh¥1Gøœô/Ó»ç$(8„$1„ïÿÿìªÅrÎ=Ç…Aÿàáë9åÿûRÄÈ 	µ%i¬0EyHŸê±´‰vRN,¤°=ZQ HLª
+Ð±6Ï“7gŸ÷#ëã:ÁZÒM@¦2‡RÛ÷+*‡KßG%’FkÅÞrüHÂÔ¸LXHRZŸÿ¿Ò.B1§!Ì‡Q’vV¶åx¡Ä£ U>¹Ã%`0›–ýèâ_ÃXËo®ÑP5£XEØÊ#ná9€DqH€™!µTÖ¢hÄRGvÿþ½SÒ¤tR;!ò#˜Ú|ÑGœQg­ß¶ÿûRÄÖ 
+Hýsç„y9>—­µƒž­¨ÐC±  (‚ dí0Ø2à³zäQ± êª-”ÄêP¼‘i#µ~Û-}Yâû<3hyuÛÿßâ3(ÿ_v–¥ôv” AÐ¬us«²2:èæÓ˜À‡†^)òB!Z   2wPò:Æ:¼½ŠfŽÄ·›Ëò¹™ 8
+H¬W%¬¬Yt¤	±å?ïÜõìr¯lžçúÏ×}Ìý]J¤¡z|†8îWáñ’ª†¥@GÿûRÄã 
+„Ãg¬ ±1Ÿlµ”–_/
+ º\MFF” »"P€(ÆÔŒÒˆ(
+@³¨>ÔìYõoDgrc(Ô¥lÎc°yJÆó>¢ª$tE 
+¼ˆ–v·­À¨,DìEå€Ï$%ò¦Tò¢ÀY*  € SV Ê3H ²c;`a0Áà>¥0 èâgºO´uïm)î:ë-6‰µtÊ¢´ž“C™…:$qjÖ/Î6¹V+ã:y™´¿æNçX…}—øt ž<ÿûRÄå  ûo‡”Óùz*i³
+Xú^ÛôñâEµIx@Œ'°}Süâ¾¾¿^138Ç ¨4Í5_ÿxÿÿíZcÿ½þh(&ˆñâÇ?¯&½ÖçÔá#ì T,=èIq"¡&p¥²ƒ´°%–ÚõšWÛ.¯Ï¤¯¸¥|óÆv—ñ¥æ•JU6ìÚú¹_ßÿéR¼J™M«C_s.ö·5Úšõ†ORÔ™¢h“«*¸ò¯7¯þßËsÜ‰Fe°ïn;_Î~ñþ÷}ÿÿÿÿûRÄç€9Q-¤o‰W*6²P ø%¬©‹„×¡îãjõÑ½JÕSÿÿýÿþÚf:GcÕÙ&	 S|IÛd>^yL¥¥®rä€¸p<¦QH%Wô!v]AÇ4{òæØ#Fq{ŽÏ##ÃÁmN¥Tž%{&¿ãŽFøíÄh£jhSxo÷x«÷tVÄP6!P5¯ÿì(|%…ú½Œ_1XU_ÿ}ÿÙõG·Å©Ø•÷kWªÍ¿ÿþéÿÿãÞ}?Xl¬‰Ô{Œ} €‡Ða2ãºÿûRÄé€Ñ;¹ç€<!ã;€ Já»Ê^rêÂã|šDï?ÐMÊTšL
+‹ÆG)Õ³,»ko­>Nh¤FT2e/ZÕÂª‚1Ôœ´’¦˜ô}±¸¹ëõ²æc•+£v²7!¬èT²‰­¤1/€ö°Äºì±5X™eØé[V³®­¶åš‡¥¨lô_k²-2H³@:‰])=6v	‘‹©•‚‰áÔSek®8äÜ„3œã[)0²ö“D‹^§¼èº7‹›Þææë²?«ú±éÿûRÄ°€%;K¹§€%é§´ÀH\#)×Q·þúþ¤Ô%ÒPn)“´ŠâFðïíÆ†×:Tß1ÜÌ¶£âÁøª“åy¹þÅ™Ö?3»,rQàÐèï%Á¡y…”!2bÁÃ¦cŽ	|ÉÂÇA_­™Gç…EAV˜¥Y»Ø~zžÓYJ\R~-axžj„÷´ÿPÐT_7ÏÕï™™œÝ®Ú“-—•.næ>¤çÎ ª×çõôm.„­ë“ÆÓ3¢Uª`‹g{&rvóxÿûRÄƒÏÝ%D½-Ê%¤èÌ°é6ÚuRÓ†øÆ•1‰ˆ@/9@5{š$ÀoÂ	Ø….¯sqdÍ/}ž5äÓ[ù¡²dËAÔLÁxTÏ5Š²œÌ=T…½å?þ"îjÁ¨ˆŽ‘‚Ä#«nIøµãóP„®!¢V|Tlaü¥+}Òñ5E0ÌŠ»€˜ DŽ`A¸0PDVWÍµÏ\NœUõˆCÕï|,Qh¥Û|•¦Å×4ŽSå9F”šˆÔéƒ‘ÜÍŸÿþŸÓÿûRÄYNu'BiÁvèv¶`å;ssfJ<'*Ÿ6v´mRj¹ðšK)¾–RFã* ²ª@   5,3€4:T*2öS0 Vð¦1r—ìjBÌYFv³2@ë`¥ñ@émÝ™RîÌªó]·xŠîl¶©óºÔH—ùßÞñ5{ìÜè?#<oÞõJ^‘gÑ–pXCaÁõ¯¯þàï×Þ}lCÈZ<¸!ŽzÏÿÿÿÿ¶±}þ†(&¥+Øö € „ÿûRÄN ý;'9ç€?!ä';€     uñ`ˆg j
+ƒÖzD7åÑTÒ@WkTÙEñ­[RÐÏÖß5û‰Já×výÚ\ÿâN•+VÝîÎ»ûçñ@^%L¦ÕŸlrµsm~µÝ0åU,éšaq„TùoXï?ÿ–³‚¡™L;•gkùÿ5ÿ¼?ÿùÏ€YÊ¥tšô=ÛÖ—5úe)ƒÎ    1P•®màˆˆq¦bÄé†Ù¢Õ‘PIqÛëQ+P8ÌŸe€Ê™}ÙÿûRÄ u9)9¹€kš­g0€ ÑÇYPŸQ¡2Ç‹…a‚2B<70@ÁnÔRdø $[k©^Œ0ƒ¨'_“‡Ðd?íþ<„âr&‚ÿÿÿ7±l¹<n9þï na†a†` qí+êsÜ®+ÿúÝÇ~‡øÈ~f5º cA|Ó?ø‚ÀÜ	”=¹0Ô"{š.£>ÍWMÝzS×ÔÿèA‰{¦úƒû±b^µÝm$ @NÃCelCÿûRÄ€
++kœñ 9@«ðôŽòu CT/Kíž°¢YT+"9[VVz.µC+0c¡‘¥cÿ£ïGºŠ*¬Æ*kl½[][ª«:•¾û.m°¢ŠG[ëujsR Î!Â£P®‘GK*I™Èƒ.OB HÛhU5VfÏdXÔ¥T™½M©tOõ~%‚©yôó¥JYí÷/ý™Ò–ù‰‚]´!O• Kõ²Ôšip'F"c!ê(¸m»‘‰TîAÅ<¸µ”ŠÒ*èù)ÿûRÄ€
+|¡C­˜m!Ki5¶	4 Ûm·åÊ¥vµv6ŒpÔšÿ‘‰§PERI›
+*»¯.t,{tÉe2­¶Û²A !a‘l­¦
+d&&F*ï¤@ÒP¼¸‰ó=„s»´èA3ƒrƒ*{3†1sQ‰Pn#ýY*õÿr3YßÿþîxL>oJ TÐ Ç˜f½7ƒŠÕŒO’ ¨Ôÿ€êD4ŒÉ“¬HÔÿG×oUù5`õ1ÞÓ×&ˆÇ‘2ÿûRÄ 
+Dù2Î¤KDê¥¤‰&}~¨ŸÉ¢¬WJ#ÔnÕ¿Vô€·_ÿ"Š"×ÄÛ-òî-ç•ÔºÉˆ‡2Pr^)>1]ÙÌ_¥;”ÝÔàn¢	çJ§N¦3ú…QD!‘”YÏF¿óÔX0Dg	ÒïôU +~;™s Pp0”í‰‚B°A‚ rÅ–ªðcóÇ‚øŠ“ñÓ]ð[K·l†9ˆõ*°¤këýWÿû,•¨˜0T0~¨Óå‰¡3äÝ¹‡þ€VÿûRÄ+ 
+pÑIM¤LKŸm4ô
+^Ý¶ÛT› Hf]Fš¦‚ø¹Š\sÙÒó=YVØg»Ê,È«-5¡ég„Ék.§µDÄXvzWÓ**ÿ…C2ÈnÖ¯ÎŠe—ÄÑbê \–ÛsI0™®ñâÅÄ“°š;uX5>ûb=?ô¼ èqj¤¯n¨GHbªO"§
+BI"#ùÿuú¥Ùiœ¢Ì¤Æuês°d ØÑ÷÷k  ©§IˆÁói9¦œ1Åa‡C´(œfûÐãCïÿûRÄ5€	àÏc¬QqDŸ©é¡žÄÛ¯5<o5˜ú\S$8¤”ÝŒ²ßT,§…§¦Ý¼î³?éV¢+›žÞ¿µTI ì‰g`U  €N7³M`„`BCÄAóx± V“c´âaQàÁ$­¬	q?-…JÓme ±eS_PÛl©êª&Ïý¢MêäK>‡¥„KvØ˜°a‘Ê[Nè I‡#–5 @QùJ Æ¢f‚3ÐÉ<†äG&5{é†'r#b‘Ö¾ådTÝÜ‡;ò‰ÿûRÄC 
+D{I­¼eC¢j5¦²ý¿Ow¹Dv©[ÿýk;©Îú˜I–”J$í e{kµi1,h¡dJT­å¦{çŸ…Ámˆ²„KQú
+È•üŒ^:ÕUOž„gJKc™—NCfüÿó¿èÆàÐ*
+Á©°%Þ‚À#N^ìÏ·í¨ #Œ©÷¢ªÊáÖüuÎuÕÝ+¼›’é//×Øå}cÕäA6‰SIÄWþÊa7mWîóÛÙ^âCš{üÆU<ã•BƒêkÿûRÄO€
+8Áa¬$iñG*±”‰vŽ8¥qe+ G3½uÂ£æÊ"1`å0€i0üU~î9¦!»éh¿)éë¼ÝýÓ›oa¸Z=AŸ>¿ÿÿú*ì×RV"ïO´òP§:0p±ÞéÂl]ž!ÌTÂ\ÈÑƒ§Ÿö9o½ûÂ=#šJ˜Ó
+¦Ô{YóçþnÐDª„Î)$£dë¿ÿÿýs2Y‰fÿxL.…6¬Ìúd"Ò2B¤I W‰ÐqÈgRåvÊL6ŽÿûRÄ[ƒÊlûL¤²Á5j¤ŠX„tœøžTuŽäÅù\£Ý{-¼Uë41Ìtab[ÿÿR/ûÔÇ#­PÉZoêìr†!•»Ò½Œ·V2©h—QH —UÉÚUkh]¶™«R¦‡çlž
+¢	ßòï1·.òÖ‚ðƒ©ìä:¤Pê—þWéeub~d,®…-j»¯ÿVÀ(Ö*}Vþñéj ´I
+4¥I n jÔ]c‘•á%ã-œø^c
+7ìsr‹Z¨«ÐNÿûRÄi 
+!s§¤RyB¤­èòŽ¶ìÀ¤·ÿ?bôOù&Y]Ç(¡RŸJwpÒ-]kò«­	E’DÊÒHŠ‘ôÌ‚xi4à$Œ°ËÄ/)¸ýµË[Ú˜l[jâ‰ÅJ†Gÿ3ò÷§õsÑª—¢3¹oÒç"•Õ¯ûê×C) E™å â% =C#éÀ÷56:h˜ÂMk(^ö†"¿™õ´=¨mBÖƒ”j 'ŽiØy÷ÿK1™Ÿä¼ª¬ŠYÈº~oÿýèyY¦ûûÿûRÄv 	üõq§¤©yC$î5†¿5†Å?T¦ZA6•­¶ 0ÈÓeìžäNJxÅ¾c>Ò¢,¿®µvŸÙGÍJ=! ª,Ñ”i2«ÎÿÎEEÿ¬ò«ºè0"9‡{QÒ‘ÑŠs
+2Æ;zã„©`¢ˆ
+2\E0<BøÂÀÒT‘(‚yÀÂø¨>ðhÍ“:YA«°lgK:7uphj]JŸÿUDÿº¢ƒ)@lv8ÖTO÷¤Í38)§_ôvHu]$:Ñµ¦ÃÁ
+j‹s¢Œ¬ÿûRÄƒ€
+,ÓgG¤PyJŸ®u‡”¶ŽbÐUÁ~¡oòÒ¦ÞIr¡¶vS2fßõ”×$ •~RþÉ¯t$’þ¨
+SFs‡ve“í¿UhP wëR@ H@dIÀï²€äñTi™ÇÆ_Y¸PJ÷U¯BýfL—Z†5ÕsJÒ™ŒŠ£öVÿíos¿ê_z²2-L¿×ˆ²±P×ÑSú´¤0ÃÏ1Ä×(È‘ƒž¥G«(¬(dIXÛvã Èˆ¡™(™­JíkÓÐnO…aƒÿûRÄ€
+9%k§°IyHž-´ö	>?R·o¥ºÕ:¿(èÅwÿ3èÌvœqHA@o©¦!Å'£½ŠÆ4õ—BjÐn!)`¨hVÈ4‰¶‚ƒm½+Ø'Þ	é˜;ÝÛÒNÐTÎ@@­r±ÌàZ-PÌC†ÈŒúnµ+¾qŒÌk²ïTSÎ ði­ïoþý&$m9ÆÐŠü5Ô³–¤` õ‹YØ-Ó	Ž¤/&™`²¬iÚ­ttÜ(@–RÇj~žOy$‚TWÖGk½Í»s¸
+7ÿûRÄ›€
+%#g¬0«1Lšjé”‰6Ñ“[SWôÿåµÑçyIV*ÿü+¸™³õYæQ–@• 
+ µ‹”¸HH&áÞÂ¡†“\p€ 0#oKìŒªÐiîà@0 -Ué!jtù½ØmCšfúNàÓþ%w„ú™ÍÌÑþt^Á®JX" ¡¶x}@7¹o´…|‹—Hfn7bM†®ÒÆŽŸ¢ TÄüv¥`âÊ¯7DŽHÅGKæVõ<^‹{ÿûRÄ§ TûUL‰±[Ÿh©Ã
+RÝT!>TÍkaô‘,>C0>îqŽ+-Ÿª‹ºÈµÿýÏÅ¿½“ýÿµvo,G*ÖÂÀæ‡¾T>–"VÕ­©UC@n§[È±ž½©QPïu|ì
+	Å;›úñ &€.XÎ%
+tÝAA“q±€B¥j™Ñv¼ ,Œ$»@Ã8	àÀ ±övrÏÚL€!+›™™ÃhÛ[x,ûž[3f©iÌ™Ùî›âÊ|ÎôÎRÙÿûRÄ¬ 4ÕDí°oW%l5¶>?ß«tWšK…ãN•öûÍ«|˜þíÉP!6 !ÐÈ¤S#l¾Ÿã^b©‘$ÄÈn4û¾O'½7€Œ p…f¤ý/H9Ëú·c©r§%$P”ózŒÍ…|²	¨JyÉ±[]µ›ò(‘8ñÇ~žÉeS™U2ÎÙå¾î¶oñºÖÅ²;m5ZkµfNvùóþ949n…÷7¡±Ùÿþ¤ì¥.®õ!·%Š}Èâ„h0	²H\DC&ˆ®Pq,ÃzÐÆÿûRÄŠu/HméÉ§¤ªi§™X¨û½^³§}H‚á¸QÝ¡.	*q	Íwá¦}…SéÏËÊÏòÿÉGFŸÀéÔIÇLw UÙÈ A©4gD70Á²)Dqƒrià’Ákõ œ(@E<ö5røÍ®[5X˜U:"’BgH•q#ÂQ@hxkTD¸ñ")|5ù`£Ãª &ìE
+²´H›ÙQ‹ªAÔÇ1iùéèL#’	Ð¸  ~hÄ=$¶~£`©QÿûRÄm 
+¸óm‡°eñNŽé5¦hoW=”“¥†:7›±q5V3ÃGñ‡ÐeUÌ%x¯·µÏH œ {[²fFbRÚ´3‹1¨Ð0VŽv>ì½YOVÕ}–oÊ¦›|ÚÒ¦Î»5œTH#:Ñ²®õ‘U^ÅB™X{T%PÏSØßôÿÕù*¦¥ î`0x5 kÞ–=˜ó;xòÎ®ë~GÍ3Þf$aZZÑ‰îÙùºõ²ü œSvß-Œos$ò‰„ðÓš”ƒKRëÖÏÿûRÄv 
+<¹+°cAF›dåÃxe—[ºŸÿó_  	  ßóŽÂA LæÑÁÀB–†,ÅaÕˆ·¯å4Þg„Åo}k$°¬‹î–Å0„
+â_–¸;¥s“iÈè8¤­©˜1÷}2,Y8¨Å"S:¿Ä,îÖ¿Æ­˜÷Í/œk1"Þ›û¦©x‘"ÎÝ4Ö±ŸœB x¹â0öŸ‹è®wçgÿÒÿÿ[ê(hõ{l–“3ÈB3 ýÈÂdªÊòö×é˜òfeÿMv´»s¢ÿûRÄ‚ 
+#5Ã :!ã×:ð £ÖÂU†fp÷ËðšÛÝ/–ó,t—ÅiÞÊÜÈ®/j3""’Œ«Ï7ZÇ‡w5Ð†A…›Èûzñc08?‘Â™2¡ô´dtÕ¼B–-Ù3¯÷ñ¾3uµ÷(;ŠúX36bKî"jÿõDGn-ìnßþÕBáw2 C€:T'iÒ­H˜eñdñ7Ê§+‹(°‰A’åÊR³g£ÈØûÕ±„r¹Jˆ³õ×3›E+•K«m–ßØ¾ÿûRÄp -3a¹‡€	W%,¿žP <E¥S=YeUEåˆ‹ÇÉU @Xše `õV8‰‚<žÎ;½²ÛKUø¹6³Ö•ÿÑ	TR”zBeB!Ôù–îÎ£
+¤t§åHïëï÷x‰t¿ïu·úð¦hÐ½ñ‹kêÿ!À7ˆîË·JÚÓá
+ŸpTøTã,dÄÇ€£-aÃUgÕì›£D°ðÃT‡ÙŽÞI‹¬Xbq$mšY²ÐÉ/ÿÙ¨‹zeT»Uÿ¥?Ñ¦-ô"—%ÈBÿûRÄV ¡OÌ$mIi$«½³	°´®»Tr®¥ i›¹P¬ˆd›ÉAÆÌP È-žR7Z)àªÅ¢ÑÙéëY†étÈÆd‹È…{©ØLÌ
+s\§ý5÷Ñé9™Z(/»ï^ïyRFr±µ{2W;#:lçM` .è U „l,ˆû[¦Jëòè+Ré_ƒ Xò2P]uM(DºÕ6¾ÎRZ”Ø‰•m³t›1tÚ£ÈRKc¿úßV<ì†÷ýžé³¤†X•…%ÉªõésÃ  4ÿûRÄZ€-'Uì°ªÁ_é½¤•9Eh"ô"êcºvl…B R6GÉ
+…öœsk€â¢R¤I…¸W+Jß\ ˆd0£fÿÙz÷4Ã±.3þy@v„„©:‚/Š,H dq»,º'OD2qÍÜˆ¤ÀŽ¸•Å§¹L„öŽÉ°.úóÏì^ZÀAD‡[†ÏV¢ð{Ïÿ<2Ý×bÿþ@¡ š?ê¬=¨Søj 	Àn',$ dáh³\f/)®Œ»êk·ÿûRÄ_€
+x¹Oí$II*µ¦º0œâ	ß1lÅ£Åí‹Ö§	£´ÕªBlèä%ˆEí­?õ¡„ÄŒUgØÕ¯Ý©VÉAÂd ¡?Íú RII D"aê‚rRbš‡Ìª”BÛÇ‘§æáßa/> MAØ
+å!½Ë¦öuwÑÑ
+Úh\Õ'~zôªàÌ•ÑF#îÚÑ:ÈrMôÿJ @Ë$* c@ ÖãQFã]~¦€á»/ã0À‚ÈÑðTrœŠyí‡”§Z®aïÿûPÄj€
+hûC­¤©aAŸ(5Ž<»f6zª¡ÈÞºöí¯ÙjYÝ­sùØUæ}Ô­ì°¡¯•'ÅÈ4›“k@)ÀT(<Sn46‚d2†‡*po4C"ò‡ÝÖîãÝåö¥ög¶°¹W­iÎï·5à°ýR¥á|59ä7š§¾Ôý+}wæ²Kßgÿ‚%  ÇY0ž#Á0Éµ z‡@ms‘xÛsŒºh×NXŒi‰‰.kåîßx¬ÐETE–*ìûè8P»àzþ(PÿûRÄv 
+ˆùE­¬«¡EŸk5§‰~p1~ú^Ô"pê[ H_ÿJ`|%} 5À^dÄÄ<£©¶6GÃrb~“8a+#ªãÄõÇ›	ÉšÆ=Uó¶3Â2!L)|ÔaZFúÿüMœUCbB‚"añK€âäT"æcD8*_¿ \º
+  }EI™÷8ÂŠšÚÍ)Î)õ2à±éÆ¡y›K[(°”m?A®îï^óË–ˆØUE%IÀ´î¼—Ûÿÿÿ[Õ”ÏuAA¢å"ìÿûRÄ 
+DqIM¤Îa•¬%‡•~&ÿxÂh ‘ôQw,(»%ª–”Öä—H„ráS1}˜£­ê%³›Uuç÷ÚZXL5§e+©œ”Û÷k%OS¿Zöe‘äq‘˜†Þÿ­^¥uÿú
+)B”š ¢IÂœI±$[ð)–L ´gâw—é;n·ÐµmAÚêDât·TÓ*,Òkÿÿgô^ôíçœ@h ÐàOéSjÊÎeîTÜ¯é1˜p¨tõôa Ê*pHä+”™åÑ=”ý
+ÿûRÄƒ 
+0Ó_L¤±!=$,e‡ˆ¿$ZÄAÁ³ÉøîÓŒs2å{g7t:*ˆ:«ÙòŒfþ±¯šVÂä¢@è¸hP&PC[˜–œ Dãì‹Ft#")ŠˆŠ ÅC‰†B²c¼;ex_Q\,ÅãxU3©¹•á±YÙ–‡GÿýR†Vû­H93-MjŠ–ffÔ”kÆ*¢ Îx]Î:$Œ[†'Ùàec¢¦í?ŒF_F°È¬/'Þ[(ÎUŽ[Díké	JÌ'ÿûRÄ€	±%q§°§¹J¬¥‡˜îxµÊ1¿ÿ¦n_pl¨pâ!/¡#0´¥Ø°D@*ÛãÕaH’Öëi@µÄdR}mdjÚÞÁÅXí˜’_DŒÁMrŽÜÁõµóJ$Ä­[y¶g1²ý>§t(µj3Ð+•ÎAÆ8×‡Ì°DÿoÞuz@¹eF“¡(”\A‰2yƒ“P>H'’À©[ÄÐ¬ž™³ú_¡¥³
+2u09ÐèêèQŒÿÿ’Gßd3t[5ô
+të»ƒƒ’ÿûRÄž€
+aiG °±<›¬%Š^oÐ.1öÒO©£Q$J  eJhR4¾£Rx7Ä§”>ïF¨ñ[íF«Ý7®Vrl+}B.æ¼ÉBQû-óý’½ÞkT¬¨†«né`b\
+"y;õ§ll“!V2À	Qbe:ôªlÝ;”*F2ÞßJ¡¤˜s¶ûHï¿úÀ0 ˆeÚk‘êÎy\ â§­;*2;$ÝÿÓ•ÍAçr°Áb7?®hÑ
+Ô³€Gh|«Jg D>ÿûRÄ« 
+HÕk¬O1Bšji†º'[Ç¡KÄë>™WX%bR&>ÿÉ	…Ñ®F9ÿ xþTÿÿFÊÅ$’¯´7dÖ&é2M©D_“1Ö{â}¿A  a¾È/—ì˜”Í‡Ò5åÎ¹¢Ln²ô–Õ£$Îü³ÈlNhÒë[7¶Zý¦A}€ûYë.– ¡¬äÇ?ypb&¿› %Ô{æsÍšèTî7ñµ 0"€vÔ)’F ¦k^IDåCÎô•©¶¨–8®XCWì<4'åK<ÿûRÄ·€
+õUG°Iñ>Ÿ«tñ–^'TÏG¬ù¸æšÅ(¦(IïèhD Ã"õ—šOQõ%"W£}Ý3d@çBs@tƒÕ'è2ûÖ\zpžL$‡ARè_Né2)§Â(Q<VÈ­žVlDÉl3°%–c”8ÿß¥¼¯}®ãs¿€—G•ÿï>Ì* )ªåAÏ/pT˜ˆ˜&e»`© ý®è-†M0øÀ.ÑØ!X„!ÑKVœò_JZ­»«ÝP¦“U^…UëúWôO‰ÿûRÄÅ€
+Lw[§±¹Le¥¼09z˜Ç¿¬í_ÿ÷§o‹ ð€„¬h[‘ÀFËµTåX£Lâ	­Šlð&•
+Aa|òy‡ó>žíƒîIûê–àMéÕæ·©»«â’ÉÁ[åGÿþÞçßõ@’VLêZu)æu^SŒÙ¹aIA3X£ÍÊÏus:d¦…;pÆ\ÔªµÇÅê9yÃxTC@jÀ­d3™Jµè›%¼$®e÷¯’Ñ7ò¬Â–ÙÍ†Õ‹£øµÔ/ ©ÿûRÄÐ‚
+Li Î`ÁÁGã™Öy`nÈä	!9$­6³(€óCò®pqÆ2‚Í’E'ŽšÈRœ†âqÓ0" H©p\öžßSÄ"ÃÌßÙÙ!ý«}ú¶²™E@ZŽ´—Z`¾‹ª&üÀOÌC1XàST™YÈ”‘¤NHÝ5–Gºr0“ÉI0­a¬bê—T0˜ÕgP(˜<è”J*F
+Î¬*fÂÀS®x‰âA¢°ï:{ŒZž¾žÄímÕ¹d¸UÿûRÄÜ 	„ï#-¤CÁ+£•ÔŒy5vÔQYX~Ty–n:Ááu¢Õr‡ªNÙç™{aOË¿ù©ÖÕ¡‘9ö\‡Í6cž}žOŸ›s'ô*U§	²¹MT›ÊIúêyTü§2U<žs&(M•Sç0W˜}Ê!Âªª·ä}Ü„v¬á{ï #™ÑÝg}•Nä¹ÌÈ}¬+Ú™çÔ5…Ç‹dÉòÝbfqso¯¹Œ÷Ã½½Ž¿‡Ùš#þð1¿OiýT7SÿàíÕ\Þën¨*=3>ÿûRÄî‚Y!.˜kS#¥ƒ¨'ƒòÑ©C¨ºÕ¡‘wšöz[4ïbç5Ä«AÊŒÞ¬£©-Kþ7Ú1 ˜¤öVsÚHœNÆt¦	ûYI²º?ËÂÚ!|ã¤©#ÈøÖeÖIÈöEóÜ‹æÐùêÃìƒ* Áñ¸O:µZï:Ïo"ík˜ÀÑ^‚<Á¯)N»(¹Ñ¡e¾|Àœ©à³@#FCŒ™%
+áœiSãëÓrÜô.¤Œ‚âyë06É¾#q3!´-KtÿûRÄðƒÌ©,˜m€3`$Œx>¼¨€`°FRéâ;_mt÷ÙˆwnûNt˜ì¥{I
+ìX³þ„0Åºw)Ý;Ì¹†:¢5½—Øn±`ê‡­µZ/°—}éE%zÚªŠ2á8|fIuÑ$,Æ>C{AT%j@Ü‰`”Ó};èK ßâ¿c	Æ	P†­…H€SÐÂ«S–ÍÂ™5¹šÂrJx1ð”ïíUt:^Š4Ï<ˆÎŒ®J„DJ_Ã¿±÷¤™f_0FuYÛ)>‹HÄ}ÿûRÄëÓ ) aÉ¢"ß7Œù+>´¼‰Ïf»‹½¥@T#f•Î%¯'KÖùÏ=ÁBYe&«cËÔ¾…t±åDÄµ°Òd¡)e$NÖt±QÄE±)Q‡ƒAØ—YÑã ±(ƒU;nzLAME3.100ªªªªªªªªªªªªªªªªªªªªªªªªªªªªªªªªªªªªªªªªªªªªªªªªªª`˜R@3<^±{‘}l´èä¼].”“¬m†ØèädËXý–ÿÛÿûRÄè ‹T{ '˜p`äÕ”xYA,²ÉÿÙU?ÿþŠŠ¨¿ü¦PH¨µEOõT_ÿTUOT»uE@ÀÑQP*@ÕDM4ÓULAME3.100UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUÿûRÄöŽˆü	$q	w‘DÃUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUÿûRÄÏËUz¨FSH  4€  UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU["again", "chat", "checking", "done", "find", "good", "hb_build", "hb_close", "hb_close_fill", "hb_close_same", "hb_dagesh", "hb_final", "hb_fit", "hb_letter", "hb_menu", "hb_model", "hb_open_fill", "hb_open_same", "hb_page", "hb_shin", "hb_starts", "hb_syl", "hb_sylread", "hb_vowel", "hb_which", "hello", "hl_alef", "hl_ayin", "hl_bet", "hl_chaf", "hl_chet", "hl_dalet", "hl_fey", "hl_gimel", "hl_he", "hl_kaf", "hl_kaf2", "hl_kuf", "hl_lamed", "hl_mem", "hl_mem2", "hl_nun", "hl_nun2", "hl_pe", "hl_pe2", "hl_resh", "hl_samech", "hl_shin", "hl_sin", "hl_tav", "hl_tet", "hl_tsadi", "hl_tsadi2", "hl_vav", "hl_vet", "hl_yod", "hl_zayin", "home", "hr_ball", "hr_ball_1", "hr_ball_2", "hr_ball_3", "hr_ball_4", "hr_ball_q", "hr_birthday", "hr_birthday_1", "hr_birthday_2", "hr_birthday_3", "hr_birthday_4", "hr_birthday_q", "hr_cat", "hr_cat_1", "hr_cat_2", "hr_cat_3", "hr_cat_4", "hr_cat_q", "hr_rain", "hr_rain_1", "hr_rain_2", "hr_rain_3", "hr_rain_4", "hr_rain_q", "hr_sea", "hr_sea_1", "hr_sea_2", "hr_sea_3", "hr_sea_4", "hr_sea_q", "hs_a", "hs_ba", "hs_be", "hs_bi", "hs_bo", "hs_bu", "hs_cha", "hs_che", "hs_chi", "hs_cho", "hs_chu", "hs_da", "hs_de", "hs_di", "hs_do", "hs_du", "hs_e", "hs_fa", "hs_ga", "hs_ge", "hs_gi", "hs_go", "hs_gu", "hs_ha", "hs_he", "hs_hi", "hs_ho", "hs_hu", "hs_i", "hs_ka", "hs_ke", "hs_ki", "hs_ko", "hs_ku", "hs_la", "hs_le", "hs_li", "hs_lo", "hs_lu", "hs_ma", "hs_me", "hs_mi", "hs_mo", "hs_mu", "hs_na", "hs_ne", "hs_ni", "hs_no", "hs_nu", "hs_o", "hs_pa", "hs_pe", "hs_pi", "hs_po", "hs_pu", "hs_ra", "hs_re", "hs_ri", "hs_ro", "hs_ru", "hs_sa", "hs_se", "hs_sha", "hs_she", "hs_shi", "hs_sho", "hs_shu", "hs_si", "hs_so", "hs_su", "hs_ta", "hs_te", "hs_ti", "hs_to", "hs_tsa", "hs_tse", "hs_tsi", "hs_tso", "hs_tsu", "hs_tu", "hs_u", "hs_va", "hs_ve", "hs_ya", "hs_ye", "hs_yi", "hs_yo", "hs_yu", "hs_za", "hs_ze", "hs_zi", "hs_zo", "hs_zu", "hw_af", "hw_arnav", "hw_arye", "hw_balon", "hw_banana", "hw_bayit", "hw_chalon", "hw_chatul", "hw_chets", "hw_dag", "hw_delet", "hw_dov", "hw_et", "hw_ets", "hw_geshem", "hw_gezer", "hw_glida", "hw_har", "hw_kadur", "hw_kaf", "hw_karich", "hw_kelev", "hw_kesef", "hw_keshet", "hw_kof", "hw_kos", "hw_lechem", "hw_lev", "hw_limon", "hw_mafteach", "hw_mapa", "hw_mita", "hw_naal", "hw_nachash", "hw_nasich", "hw_ner", "hw_para", "hw_parpar", "hw_pil", "hw_rakevet", "hw_regel", "hw_shaon", "hw_shemesh", "hw_shen", "hw_sira", "hw_sulam", "hw_sus", "hw_tabaat", "hw_tapuach", "hw_tik", "hw_til", "hw_tsav", "hw_tsipor", "hw_tut", "hw_uga", "hw_vered", "hw_yad", "hw_yam", "hw_yareach", "hw_yeled", "hw_zebra", "hw_zeev", "jg_new", "jg_none", "jg_pick", "l_answer", "l_bye", "l_last", "l_new", "l_no", "l_or", "l_other", "l_phrase", "l_silent", "l_try", "l_wait", "l_warm", "l_whole", "l_yes", "later", "listening", "ls_animals", "ls_animals_1", "ls_animals_1_h", "ls_animals_2", "ls_animals_2_h", "ls_animals_3", "ls_animals_3_h", "ls_animals_4", "ls_animals_4_h", "ls_animals_5", "ls_animals_5_h", "ls_body", "ls_body_1", "ls_body_1_h", "ls_body_2", "ls_body_2_h", "ls_body_3", "ls_body_3_h", "ls_body_4", "ls_body_4_h", "ls_body_5", "ls_body_5_h", "ls_clothes", "ls_clothes_1", "ls_clothes_1_h", "ls_clothes_2", "ls_clothes_2_h", "ls_clothes_3", "ls_clothes_3_h", "ls_clothes_4", "ls_clothes_4_h", "ls_clothes_5", "ls_clothes_5_h", "ls_colors", "ls_colors_1", "ls_colors_1_h", "ls_colors_2", "ls_colors_2_h", "ls_colors_3", "ls_colors_3_h", "ls_colors_4", "ls_colors_4_h", "ls_colors_5", "ls_colors_5_h", "ls_family", "ls_family_1", "ls_family_1_h", "ls_family_2", "ls_family_2_h", "ls_family_3", "ls_family_3_h", "ls_family_4", "ls_family_4_h", "ls_family_5", "ls_family_5_h", "ls_feelings", "ls_feelings_1", "ls_feelings_1_h", "ls_feelings_2", "ls_feelings_2_h", "ls_feelings_3", "ls_feelings_3_h", "ls_feelings_4", "ls_feelings_4_h", "ls_feelings_5", "ls_feelings_5_h", "ls_food", "ls_food_1", "ls_food_1_h", "ls_food_2", "ls_food_2_h", "ls_food_3", "ls_food_3_h", "ls_food_4", "ls_food_4_h", "ls_food_5", "ls_food_5_h", "ls_garden", "ls_garden_1", "ls_garden_1_h", "ls_garden_2", "ls_garden_2_h", "ls_garden_3", "ls_garden_3_h", "ls_garden_4", "ls_garden_4_h", "ls_garden_5", "ls_garden_5_h", "ls_home", "ls_home_1", "ls_home_1_h", "ls_home_2", "ls_home_2_h", "ls_home_3", "ls_home_3_h", "ls_home_4", "ls_home_4_h", "ls_home_5", "ls_home_5_h", "ls_nature", "ls_nature_1", "ls_nature_1_h", "ls_nature_2", "ls_nature_2_h", "ls_nature_3", "ls_nature_3_h", "ls_nature_4", "ls_nature_4_h", "ls_nature_5", "ls_nature_5_h", "ls_numbers", "ls_numbers_1", "ls_numbers_1_h", "ls_numbers_2", "ls_numbers_2_h", "ls_numbers_3", "ls_numbers_3_h", "ls_numbers_4", "ls_numbers_4_h", "ls_numbers_5", "ls_numbers_5_h", "ls_play", "ls_play_1", "ls_play_1_h", "ls_play_2", "ls_play_2_h", "ls_play_3", "ls_play_3_h", "ls_play_4", "ls_play_4_h", "ls_play_5", "ls_play_5_h", "ls_things", "ls_things_1", "ls_things_1_h", "ls_things_2", "ls_things_2_h", "ls_things_3", "ls_things_3_h", "ls_things_4", "ls_things_4_h", "ls_things_5", "ls_things_5_h", "ls_travel", "ls_travel_1", "ls_travel_1_h", "ls_travel_2", "ls_travel_2_h", "ls_travel_3", "ls_travel_3_h", "ls_travel_4", "ls_travel_4_h", "ls_travel_5", "ls_travel_5_h", "ls_wild", "ls_wild_1", "ls_wild_1_h", "ls_wild_2", "ls_wild_2_h", "ls_wild_3", "ls_wild_3_h", "ls_wild_4", "ls_wild_4_h", "ls_wild_5", "ls_wild_5_h", "lt_build", "lt_caps", "lt_find", "lt_first", "lt_meet", "meet", "move_apple", "move_ball", "move_banana", "move_bed", "move_bird", "move_book", "move_cake", "move_car", "move_cat", "move_dog", "move_duck", "move_ear", "move_egg", "move_eye", "move_fish", "move_foot", "move_frog", "move_hand", "move_horse", "move_ice_cream", "move_key", "move_leg", "move_lion", "move_milk", "move_monkey", "move_mouth", "move_nose", "move_rabbit", "move_tooth", "move_water", "not_heard", "pairs", "rd_match", "rd_order", "rd_pick", "rd_word", "rs_can_1", "rs_can_2", "rs_can_3", "rs_can_4", "rs_can_5", "rs_can_6", "rs_like_1", "rs_like_2", "rs_like_3", "rs_like_4", "rs_like_5", "rs_like_6", "rs_see_1", "rs_see_2", "rs_see_3", "rs_see_4", "rs_see_5", "rs_see_6", "rs_this_1", "rs_this_2", "rs_this_3", "rs_this_4", "rs_this_5", "rs_this_6", "rs_where_1", "rs_where_2", "rs_where_3", "rs_where_4", "rs_where_5", "rs_where_6", "say", "see", "st_animals_1", "st_animals_2", "st_animals_3", "st_animals_4", "st_animals_5", "st_animals_6", "st_animals_say", "st_body_1", "st_body_2", "st_body_3", "st_body_4", "st_body_5", "st_body_6", "st_body_say", "st_clothes_1", "st_clothes_2", "st_clothes_3", "st_clothes_4", "st_clothes_5", "st_clothes_6", "st_clothes_say", "st_colors_1", "st_colors_2", "st_colors_3", "st_colors_4", "st_colors_5", "st_colors_6", "st_colors_say", "st_family_1", "st_family_2", "st_family_3", "st_family_4", "st_family_5", "st_family_6", "st_family_say", "st_feelings_1", "st_feelings_2", "st_feelings_3", "st_feelings_4", "st_feelings_5", "st_feelings_6", "st_feelings_say", "st_food_1", "st_food_2", "st_food_3", "st_food_4", "st_food_5", "st_food_6", "st_food_say", "st_garden_1", "st_garden_2", "st_garden_3", "st_garden_4", "st_garden_5", "st_garden_6", "st_garden_say", "st_home_1", "st_home_2", "st_home_3", "st_home_4", "st_home_5", "st_home_6", "st_home_say", "st_nature_1", "st_nature_2", "st_nature_3", "st_nature_4", "st_nature_5", "st_nature_6", "st_nature_say", "st_numbers_1", "st_numbers_2", "st_numbers_3", "st_numbers_4", "st_numbers_5", "st_numbers_6", "st_numbers_say", "st_play_1", "st_play_2", "st_play_3", "st_play_4", "st_play_5", "st_play_6", "st_play_say", "st_things_1", "st_things_2", "st_things_3", "st_things_4", "st_things_5", "st_things_6", "st_things_say", "st_travel_1", "st_travel_2", "st_travel_3", "st_travel_4", "st_travel_5", "st_travel_6", "st_travel_say", "st_wild_1", "st_wild_2", "st_wild_3", "st_wild_4", "st_wild_5", "st_wild_6", "st_wild_say", "story", "tap_mic", "tk", "tk_like_1", "tk_like_2", "tk_like_3", "tk_like_4", "tk_look_1", "tk_look_2", "tk_look_3", "tk_look_4", "tk_me_1", "tk_me_2", "tk_me_3", "tk_me_4", "tk_whole", "today", "today_done", "together", "topics", "who", "wrong", "yours"]
